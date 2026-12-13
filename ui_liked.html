@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Downloads Sorter</title>
+<style>
+:root{
+  --bg:#f7f7f9; --side:#efeff3; --card:#ffffff; --text:#18181b; --muted:#71717a; --faint:#a1a1aa;
+  --line:#e7e7ec; --hover:#f3f3f6; --accent:#4f5df0; --accent-soft:#eef0ff; --danger:#e5484d;
+  --danger-soft:#fdeeee; --ok:#2f9e5b; --ok-soft:#e8f6ee; --shadow:0 1px 2px rgba(16,16,24,.04),0 4px 16px rgba(16,16,24,.05);
+  --radius:12px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#161618; --side:#1d1d20; --card:#202024; --text:#f4f4f5; --muted:#a1a1aa; --faint:#71717a;
+  --line:#2e2e33; --hover:#28282d; --accent:#7c87ff; --accent-soft:#272a4a; --danger:#ff6369;
+  --danger-soft:#3a2224; --ok:#4cc38a; --ok-soft:#1d3328; --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);
+}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);display:flex;
+  font:13.5px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ---------- sidebar ---------- */
+aside{width:228px;flex:none;background:var(--side);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;padding:18px 12px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 18px}
+.logo{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(145deg,#6f7cff,#4250e6);box-shadow:0 4px 12px rgba(79,93,240,.35)}
+.logo svg.i{width:19px;height:19px;stroke-width:2.2}
+.brand b{font-size:14px;display:block}
+.brand span{color:var(--muted);font-size:12px}
+nav a{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;color:var(--text);
+  text-decoration:none;font-weight:500;margin-bottom:2px}
+nav a:hover{background:var(--hover)}
+nav a.on{background:var(--card);box-shadow:var(--shadow)}
+nav a.on svg.i{color:var(--accent)}
+nav a svg.i{color:var(--muted)}
+nav .count{margin-left:auto;font-size:11.5px;font-weight:600;color:var(--muted);
+  background:var(--line);border-radius:99px;padding:0 7px;min-width:20px;text-align:center}
+nav .count.hot{background:var(--accent);color:#fff}
+.side-foot{margin-top:auto;padding:12px 10px 4px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px;background:var(--ok);
+  box-shadow:0 0 0 3px var(--ok-soft)}
+.dot.off{background:var(--danger);box-shadow:0 0 0 3px var(--danger-soft)}
+
+/* ---------- main ---------- */
+main{flex:1;overflow:auto;position:relative}
+.wrap{max-width:860px;margin:0 auto;padding:28px 32px 110px}
+.head{display:flex;align-items:flex-end;gap:12px;margin-bottom:20px}
+.head h1{font-size:22px;letter-spacing:-.01em;margin:0}
+.head p{margin:2px 0 0;color:var(--muted)}
+.head .grow{flex:1}
+.view{display:none} .view.on{display:block;animation:fade .18s ease}
+@keyframes fade{from{opacity:0;transform:translateY(3px)}to{opacity:1}}
+
+button{font:inherit;color:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);
+  background:var(--card);padding:6px 12px;display:inline-flex;align-items:center;gap:6px;font-weight:500;
+  transition:background .12s,border-color .12s,opacity .12s}
+button:hover{background:var(--hover)}
+button.primary{background:var(--accent);border-color:transparent;color:#fff}
+button.primary:hover{filter:brightness(1.07);background:var(--accent)}
+button.danger{background:var(--danger);border-color:transparent;color:#fff}
+button.danger:hover{filter:brightness(1.07);background:var(--danger)}
+button.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+button.ghost:hover{background:var(--hover);color:var(--text)}
+button:disabled{opacity:.45;pointer-events:none}
+button.icon{padding:5px;border-color:transparent;background:transparent;color:var(--muted)}
+button.icon:hover{background:var(--hover);color:var(--text)}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.section-title{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;
+  letter-spacing:.05em;margin:26px 2px 8px;display:flex;align-items:center;gap:8px}
+.section-title .grow{flex:1}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.stat{padding:16px 18px}
+.stat .k{color:var(--muted);font-size:12.5px;display:flex;align-items:center;gap:6px}
+.stat .v{font-size:28px;font-weight:650;letter-spacing:-.02em;margin-top:4px}
+.stat .s{color:var(--faint);font-size:12px}
+.banner{display:flex;align-items:center;gap:14px;padding:14px 16px;margin-top:12px;
+  background:var(--accent-soft);border:1px solid transparent;border-radius:var(--radius)}
+.banner .ic{width:34px;height:34px;border-radius:9px;background:var(--accent);color:#fff;display:grid;place-items:center}
+.banner b{display:block}
+.banner span{color:var(--muted)}
+.banner .grow{flex:1}
+
+/* where things went */
+.bar{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--line);gap:2px}
+.bar i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.legend b{color:var(--text);font-weight:600}
+
+/* lists */
+.list .row{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--line)}
+.list .row:first-child{border-top:none}
+.list .row:hover{background:var(--hover)}
+.list .row:first-child:hover{border-radius:var(--radius) var(--radius) 0 0}
+.list .row:last-child:hover{border-radius:0 0 var(--radius) var(--radius)}
+.row .main{flex:1;min-width:0}
+.row .name{font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .sub{color:var(--muted);font-size:12.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.row .why{color:var(--faint);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.row .side{color:var(--muted);font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.row .hover-only{opacity:0;transition:opacity .12s}
+.row:hover .hover-only,.row .hover-only:focus{opacity:1}
+.ft{width:34px;height:40px;flex:none;border-radius:7px;display:grid;place-items:end center;padding-bottom:5px;
+  font-size:9.5px;font-weight:700;letter-spacing:.03em;color:#fff;text-transform:uppercase;position:relative}
+.ft::before{content:"";position:absolute;top:0;right:0;width:10px;height:10px;
+  background:linear-gradient(225deg,var(--card) 50%,rgba(255,255,255,.35) 50%);border-radius:0 7px 0 0}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:6px;background:var(--hover);
+  color:var(--text);font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip svg.i{width:12px;height:12px;color:var(--muted)}
+.chip.to{background:var(--accent-soft);color:var(--accent)}
+.chip.to svg.i{color:var(--accent)}
+.arrow svg.i{width:13px;height:13px;color:var(--faint)}
+.tag{font-size:11.5px;font-weight:550;padding:2px 8px;border-radius:99px;background:var(--hover);color:var(--muted)}
+.tag.trash{background:var(--danger-soft);color:var(--danger)}
+
+/* checkbox */
+input[type=checkbox].ck{appearance:none;width:18px;height:18px;border-radius:5px;border:1.6px solid var(--faint);
+  margin:0;display:grid;place-items:center;cursor:pointer;flex:none;transition:all .12s;background:var(--card)}
+input[type=checkbox].ck:checked{background:var(--accent);border-color:var(--accent)}
+input[type=checkbox].ck:checked::after{content:"";width:9px;height:5px;border:2px solid #fff;border-top:0;border-right:0;
+  transform:rotate(-45deg) translate(1px,-1px)}
+.grouphead{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);
+  font-weight:600}
+.grouphead .meta{color:var(--muted);font-weight:500;font-size:12.5px}
+.grouphead .grow{flex:1}
+.group{margin-bottom:14px;overflow:hidden}
+
+/* empty */
+.empty{padding:44px 20px;text-align:center;color:var(--muted)}
+.empty .big{width:52px;height:52px;border-radius:14px;margin:0 auto 12px;display:grid;place-items:center;
+  background:var(--ok-soft);color:var(--ok)}
+.empty .big svg.i{width:24px;height:24px}
+.empty b{display:block;color:var(--text);font-size:15px;margin-bottom:2px}
+
+/* selection bar */
+.selbar{position:fixed;left:calc(228px + (100vw - 228px)/2);bottom:22px;transform:translate(-50%,20px);
+  opacity:0;pointer-events:none;transition:all .18s ease;background:#18181b;color:#fff;border-radius:14px;
+  padding:8px 8px 8px 16px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:20}
+.selbar.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.selbar .txt{font-weight:550;margin-right:6px;white-space:nowrap}
+.selbar .txt span{color:#a1a1aa;font-weight:450}
+.selbar button{border-color:#3f3f46;background:#27272a;color:#fff}
+.selbar button:hover{background:#3f3f46}
+.selbar button.danger,.selbar button.primary{border-color:transparent}
+@media (prefers-color-scheme:dark){.selbar{background:#2c2c31}}
+
+/* search / inputs */
+.search{display:flex;align-items:center;gap:8px;padding:0 12px;height:38px;border-radius:10px;
+  background:var(--card);border:1px solid var(--line);margin-bottom:14px;color:var(--muted)}
+.search input{flex:1;border:0;outline:0;background:transparent;color:var(--text);font:inherit}
+.search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.day{font-size:12px;font-weight:600;color:var(--muted);margin:18px 2px 6px}
+.day:first-child{margin-top:0}
+
+/* try it */
+.try{padding:22px}
+.try .search{height:46px;font-size:15px;margin:0}
+.result{margin-top:16px;padding:16px;border-radius:10px;background:var(--hover);display:none}
+.result.show{display:block;animation:fade .18s}
+.result .dest{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;flex-wrap:wrap}
+.result .why{color:var(--muted);margin-top:6px}
+.examples{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.examples button{font-size:12px;padding:3px 9px;border-radius:99px;color:var(--muted)}
+
+/* settings */
+.setting{display:flex;align-items:center;gap:16px;padding:14px 16px;border-top:1px solid var(--line)}
+.setting:first-child{border-top:0}
+.setting .main{flex:1}
+.setting b{font-weight:550;display:block}
+.setting span{color:var(--muted);font-size:12.5px}
+.switch{appearance:none;width:38px;height:22px;border-radius:99px;background:var(--line);position:relative;
+  cursor:pointer;transition:background .15s;flex:none;margin:0}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
+.switch:checked{background:var(--ok)}
+.switch:checked::after{transform:translateX(16px)}
+.stepper{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.stepper button{border:0;border-radius:0;padding:4px 10px;background:transparent}
+.stepper output{min-width:64px;text-align:center;font-variant-numeric:tabular-nums;font-weight:550}
+code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--hover);padding:1px 5px;border-radius:5px}
+
+/* modal + toast */
+.scrim{position:fixed;inset:0;background:rgba(10,10,14,.35);backdrop-filter:blur(3px);display:none;
+  place-items:center;z-index:50}
+.scrim.show{display:grid;animation:fade .15s}
+.modal{width:min(400px,90vw);padding:22px;border-radius:16px}
+.modal .ic{width:40px;height:40px;border-radius:11px;background:var(--danger-soft);color:var(--danger);
+  display:grid;place-items:center;margin-bottom:12px}
+.modal h3{margin:0 0 4px;font-size:16px}
+.modal p{margin:0 0 18px;color:var(--muted)}
+.modal .btns{display:flex;justify-content:flex-end;gap:8px}
+#toast{position:fixed;top:18px;left:calc(228px + (100vw - 228px)/2);transform:translate(-50%,-10px);opacity:0;
+  background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:10px;
+  padding:9px 14px;display:flex;align-items:center;gap:8px;transition:all .2s;pointer-events:none;z-index:60;font-weight:500}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast svg.i{color:var(--ok)}
+.loading{color:var(--muted);padding:30px;text-align:center}
+
+@media (max-width:760px){
+  body{flex-direction:column} aside{width:auto;flex-direction:row;align-items:center;padding:10px;overflow-x:auto}
+  .brand{padding:0 8px 0 0} .brand div,.side-foot{display:none} nav{display:flex;gap:2px}
+  nav a span.l{display:none} .stats{grid-template-columns:1fr} .wrap{padding:20px 16px 110px}
+  .selbar,#toast{left:50%}
+}
+</style></head>
+<body>
+
+<aside>
+  <div class="brand"><div class="logo" data-icon="download"></div>
+    <div><b>Downloads Sorter</b><span id="sideStatus">…</span></div></div>
+  <nav>
+    <a href="#overview" data-v="overview"><svg class="i" data-icon="grid"></svg><span class="l">Overview</span></a>
+    <a href="#review" data-v="review"><svg class="i" data-icon="inbox"></svg><span class="l">Needs your OK</span><span class="count" id="cReview"></span></a>
+    <a href="#tidy" data-v="tidy"><svg class="i" data-icon="sparkle"></svg><span class="l">Tidy up</span><span class="count" id="cTidy"></span></a>
+    <a href="#activity" data-v="activity"><svg class="i" data-icon="clock"></svg><span class="l">Activity</span></a>
+    <a href="#try" data-v="try"><svg class="i" data-icon="search"></svg><span class="l">Test a file name</span></a>
+    <a href="#settings" data-v="settings"><svg class="i" data-icon="sliders"></svg><span class="l">Settings</span></a>
+  </nav>
+  <div class="side-foot"><span class="dot" id="dot"></span><span id="footTxt">…</span></div>
+</aside>
+
+<main><div class="wrap">
+
+<!-- OVERVIEW -->
+<section class="view" id="v-overview">
+  <div class="head"><div class="grow"><h1>Overview</h1><p id="ovSub">Your Downloads, kept in order.</p></div>
+    <button class="ghost" id="openBtn"><svg class="i" data-icon="folder"></svg>Open Downloads</button>
+    <button class="primary" id="sortBtn"><svg class="i" data-icon="refresh"></svg>Sort now</button></div>
+  <div class="stats">
+    <div class="card stat"><div class="k"><svg class="i" data-icon="check"></svg>Filed this week</div><div class="v" id="sWeek">–</div><div class="s" id="sToday"></div></div>
+    <div class="card stat"><div class="k"><svg class="i" data-icon="book"></svg>Sent to college folders</div><div class="v" id="sClg">–</div><div class="s">this week, into ~/Clg</div></div>
+    <div class="card stat"><div class="k"><svg class="i" data-icon="inbox"></svg>Waiting for your OK</div><div class="v" id="sWait">–</div><div class="s" id="sWaitSize"></div></div>
+  </div>
+  <div id="banner"></div>
+  <div class="section-title">Where things went <span class="grow"></span><span style="text-transform:none;letter-spacing:0;font-weight:500" id="whereRange">last 7 days</span></div>
+  <div class="card" style="padding:16px 18px"><div class="bar" id="bar"></div><div class="legend" id="legend"></div></div>
+  <div class="section-title">Latest <span class="grow"></span><button class="ghost" style="text-transform:none;letter-spacing:0" onclick="go('activity')">See all</button></div>
+  <div class="card list" id="latest"></div>
+</section>
+
+<!-- REVIEW -->
+<section class="view" id="v-review">
+  <div class="head"><div class="grow"><h1>Needs your OK</h1>
+    <p>Nothing here moves unless you choose it. Duplicates are matched by exact contents, never by name.</p></div></div>
+  <div id="reviewBox"></div>
+</section>
+
+<!-- TIDY -->
+<section class="view" id="v-tidy">
+  <div class="head"><div class="grow"><h1>Tidy up</h1>
+    <p>Already-sorted files that a smarter rule would put somewhere better. These are moves you can undo.</p></div></div>
+  <div id="tidyBox"></div>
+</section>
+
+<!-- ACTIVITY -->
+<section class="view" id="v-activity">
+  <div class="head"><div class="grow"><h1>Activity</h1><p>Every move the sorter made. Undo puts a file back exactly where it was.</p></div></div>
+  <label class="search"><svg class="i" data-icon="search"></svg><input id="filter" placeholder="Search files or folders"></label>
+  <div id="actBox"></div>
+</section>
+
+<!-- TRY -->
+<section class="view" id="v-try">
+  <div class="head"><div class="grow"><h1>Test a file name</h1><p>See where a download would go, and why, before it ever arrives.</p></div></div>
+  <div class="card try">
+    <label class="search"><svg class="i" data-icon="search"></svg><input id="tryIn" placeholder="Type a file name, e.g. TCS392 unit 3 notes.pdf" autocomplete="off"></label>
+    <div class="examples" id="examples"></div>
+    <div class="result" id="tryOut"></div>
+  </div>
+</section>
+
+<!-- SETTINGS -->
+<section class="view" id="v-settings">
+  <div class="head"><div class="grow"><h1>Settings</h1><p>Changes apply on the next run.</p></div></div>
+  <div class="card">
+    <div class="setting"><div class="main"><b>Sort automatically</b><span>Files are sorted as soon as they finish downloading.</span></div>
+      <input type="checkbox" class="switch" id="setAuto"></div>
+    <div class="setting"><div class="main"><b>Learn college subjects</b><span>Match new documents to your folders in <code>~/Clg</code> and file them there.</span></div>
+      <input type="checkbox" class="switch" data-s="college"></div>
+  </div>
+  <div class="section-title">Clean-up suggestions</div>
+  <div class="card">
+    <div class="setting"><div class="main"><b>Ask me once a day</b><span>A small dialog when something could be cleaned up. Nothing is removed without you.</span></div>
+      <input type="checkbox" class="switch" data-s="ask"></div>
+    <div class="setting"><div class="main"><b>Suggest exact duplicates</b><span>Only files with identical contents — same name alone never counts.</span></div>
+      <input type="checkbox" class="switch" data-s="identical_copies"></div>
+    <div class="setting"><div class="main"><b>Old installers</b><span>Suggest .dmg / .pkg files you haven't touched for a while.</span></div>
+      <div class="stepper" data-step="installer_days"><button>−</button><output></output><button>+</button></div></div>
+    <div class="setting"><div class="main"><b>Unzipped archives</b><span>Suggest zips whose folder is already extracted.</span></div>
+      <div class="stepper" data-step="extracted_archive_days"><button>−</button><output></output><button>+</button></div></div>
+  </div>
+  <p style="color:var(--muted);font-size:12.5px;margin:14px 2px">Project rules, college keywords and filename patterns live in <code>~/.config/downloads-sorter/config.toml</code>.</p>
+</section>
+
+</div></main>
+
+<div class="selbar" id="selbar"><div class="txt" id="selTxt"></div><div id="selBtns" style="display:flex;gap:6px"></div></div>
+<div class="scrim" id="scrim"><div class="card modal">
+  <div class="ic" data-icon="trash"></div><h3 id="mTitle"></h3><p id="mText"></p>
+  <div class="btns"><button id="mCancel">Cancel</button><button class="danger" id="mOk">Move to Trash</button></div>
+</div></div>
+<div id="toast"><svg class="i" data-icon="check"></svg><span></span></div>
+
+<script>
+const TOKEN = "__TOKEN__";
+const ICONS = {
+  download:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  grid:'<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+  inbox:'<path d="M3 13l2.4-7.2A2.5 2.5 0 0 1 7.8 4h8.4a2.5 2.5 0 0 1 2.4 1.8L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>',
+  sparkle:'<path d="M11 3l1.8 4.9L17.5 9.7l-4.7 1.8L11 16.4l-1.8-4.9L4.5 9.7l4.7-1.8z"/><path d="M18.5 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+  clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  search:'<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
+  sliders:'<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/>',
+  folder:'<path d="M3.5 7.5a2 2 0 0 1 2-2h3.7l2 2h7.3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+  refresh:'<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M20 4.5v4.5h-4.5"/>',
+  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  book:'<path d="M5 4.5h10a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z"/><path d="M5 16.5a3 3 0 0 1 3-3h10"/>',
+  trash:'<path d="M4.5 7h15M10 11v6M14 11v6M6.5 7l.8 11.5a2 2 0 0 0 2 1.5h5.4a2 2 0 0 0 2-1.5L17.5 7M9.5 7V5.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7"/>',
+  undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+  reveal:'<path d="M14 4.5h5.5V10M19.5 4.5L11 13M17.5 14v4.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1H10"/>',
+  move:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+  pause:'<path d="M9 5.5v13M15 5.5v13"/>',
+};
+const icon = (n, cls="i") => `<svg class="${cls}" viewBox="0 0 24 24">${ICONS[n]||""}</svg>`;
+function paintIcons(root=document){
+  root.querySelectorAll("[data-icon]").forEach(el => {
+    if (el.tagName.toLowerCase() === "svg") { el.setAttribute("viewBox","0 0 24 24"); el.innerHTML = ICONS[el.dataset.icon]; }
+    else el.innerHTML = icon(el.dataset.icon);
+  });
+}
+paintIcons();
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(name, body = {}) {
+  const r = await fetch("/api/" + name, {method:"POST",
+    headers:{"Content-Type":"application/json","X-Token":TOKEN}, body:JSON.stringify(body)});
+  return r.json();
+}
+function toast(msg){
+  if (!msg) return; const t = $("#toast"); t.querySelector("span").textContent = msg;
+  t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 3200);
+}
+function size(n){ const u=["B","KB","MB","GB"]; let i=0; while(n>=1024&&i<3){n/=1024;i++} return (i<2?Math.round(n):n.toFixed(1))+" "+u[i]; }
+
+/* file-type badge */
+const FT = [
+  [/^(pdf)$/, "#e5484d"], [/^(docx?|pages|rtf|odt|txt|md)$/, "#3e7bfa"],
+  [/^(pptx?|key|odp)$/, "#f76b15"], [/^(xlsx?|csv|numbers|ods)$/, "#30a46c"],
+  [/^(png|jpe?g|gif|webp|heic|svg|avif|psd|fig)$/, "#8e4ec6"], [/^(mp4|mov|mkv|webm|avi|m4v)$/, "#d6409f"],
+  [/^(mp3|m4a|wav|flac|aac|ogg)$/, "#12a594"], [/^(zip|rar|7z|tar|gz|tgz|xz)$/, "#a07553"],
+  [/^(dmg|pkg|iso|app|exe|msi|apk)$/, "#6f6e77"], [/^(py|js|ts|java|cpp|c|html|css|json|sh)$/, "#0d74ce"]];
+function ft(name){
+  const m = /\.([a-z0-9]{1,5})$/i.exec(name); const ext = m ? m[1].toLowerCase() : "";
+  const color = (FT.find(([re]) => re.test(ext)) || [0, "#8b8d98"])[1];
+  return `<div class="ft" style="background:${color}">${esc(ext.slice(0,4) || "file")}</div>`;
+}
+const chip = (p, to) => `<span class="chip${to?" to":""}">${icon("folder")}${esc(shortPath(p))}</span>`;
+function shortPath(p){ return (p||"").replace(/^~\/Downloads\//,"").replace(/^~\/Downloads$/,"Downloads").replace(/^~\//,"~/"); }
+const arrow = `<span class="arrow">${icon("arrow")}</span>`;
+
+/* routing */
+function go(v){ location.hash = v; }
+function route(){
+  const v = (location.hash.slice(1) || "overview");
+  $$(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
+  $$("nav a").forEach(a => a.classList.toggle("on", a.dataset.v === v));
+  clearSelection(); updateSel();
+}
+window.addEventListener("hashchange", route);
+
+let S = null;
+async function refresh(){
+  S = await api("state");
+  renderStatus(); renderOverview(); renderReview(); renderTidy(); renderActivity(); renderSettings(); updateSel();
+}
+async function run(name, body, quiet){
+  const r = await api(name, body); if (!quiet) toast(r.message); await refresh(); return r;
+}
+
+/* ---------- status ---------- */
+function renderStatus(){
+  const st = S.status, on = st.agent && !st.paused;
+  $("#dot").className = "dot" + (on ? "" : " off");
+  $("#footTxt").textContent = st.paused ? "Paused" : (st.agent ? "Sorting automatically" : "Not running");
+  $("#sideStatus").textContent = st.paused ? "Paused" : "Watching Downloads";
+  const n = S.suggestions.length, t = S.tidy.length;
+  $("#cReview").textContent = n || ""; $("#cReview").className = "count" + (n ? " hot" : ""); $("#cReview").hidden = !n;
+  $("#cTidy").textContent = t || ""; $("#cTidy").hidden = !t;
+}
+
+/* ---------- overview ---------- */
+const PALETTE = ["#4f5df0","#30a46c","#f76b15","#8e4ec6","#e5484d","#12a594","#d6409f","#a07553"];
+function bucket(to){
+  if (!to) return "Trash";
+  if (to.startsWith("~/Clg/")) return "College · " + to.slice(6).split("/")[0];
+  if (to.startsWith("~/Downloads/")) { const p = to.slice(12).split("/"); return p.slice(0, 2).join(" / "); }
+  const parts = to.replace(/^~\//, "").split("/");
+  return parts[0] === "Documents" && parts[1] ? parts[1] : parts[0];
+}
+function renderOverview(){
+  const now = Date.now(), week = 7*864e5, day = new Date().toISOString().slice(0,10);
+  const moves = S.activity.filter(a => a.action === "move" && !a.undone);
+  const recent = moves.filter(a => now - new Date(a.t.replace(" ","T")) < week);
+  $("#sWeek").textContent = recent.length;
+  const today = moves.filter(a => a.t.startsWith(new Date().toLocaleDateString("sv"))).length;
+  $("#sToday").textContent = today ? `${today} today` : "none today yet";
+  $("#sClg").textContent = recent.filter(a => (a.to||"").startsWith("~/Clg")).length;
+  const n = S.suggestions.length, bytes = S.suggestions.reduce((a,s) => a + s.size, 0);
+  $("#sWait").textContent = n;
+  $("#sWaitSize").textContent = n ? `${size(bytes)} could be freed` : "all clear";
+  $("#banner").innerHTML = n ? `<div class="banner"><div class="ic">${icon("inbox")}</div>
+    <div class="grow"><b>${n} file${n>1?"s":""} could go to the Trash</b><span>Old installers, unzipped archives or exact duplicates · ${size(bytes)}</span></div>
+    <button class="primary" onclick="go('review')">Review</button></div>` : "";
+
+  const counts = {};
+  recent.forEach(a => { const b = bucket(a.to); counts[b] = (counts[b]||0) + 1; });
+  let entries = Object.entries(counts).sort((a,b) => b[1]-a[1]);
+  if (entries.length > 7) { const rest = entries.slice(6).reduce((a,e) => a + e[1], 0); entries = entries.slice(0,6).concat([["Other", rest]]); }
+  const total = entries.reduce((a,e) => a + e[1], 0);
+  $("#bar").innerHTML = total ? entries.map(([k,v],i) => `<i title="${esc(k)}: ${v}" style="flex:${v};background:${PALETTE[i%8]}"></i>`).join("") : "";
+  $("#legend").innerHTML = total ? entries.map(([k,v],i) => `<span><i style="background:${PALETTE[i%8]}"></i>${esc(k)} <b>${v}</b></span>`).join("")
+    : "<span>Nothing sorted in the last 7 days.</span>";
+
+  const latest = S.activity.slice(0, 5);
+  $("#latest").innerHTML = latest.length ? latest.map(actRow).join("") : emptyState("No activity yet", "Download something and it'll show up here.");
+}
+
+/* ---------- review ---------- */
+const KIND = {installer:["Old installers","Installers you haven't opened in a while"],
+  extracted:["Already unzipped","The folder is already extracted next to it"],
+  identical:["Exact duplicates","Byte-for-byte the same as a file you keep"]};
+function emptyState(title, text){
+  return `<div class="empty"><div class="big">${icon("check")}</div><b>${esc(title)}</b>${esc(text)}</div>`;
+}
+function renderReview(){
+  const list = S.suggestions;
+  if (!list.length) { $("#reviewBox").innerHTML = `<div class="card">${emptyState("All clear", "Nothing to clean up right now.")}</div>`; return; }
+  let html = "";
+  for (const [kind, [title, hint]] of Object.entries(KIND)) {
+    const items = list.filter(s => s.kind === kind); if (!items.length) continue;
+    const total = items.reduce((a,s) => a + s.size, 0);
+    html += `<div class="card group"><div class="grouphead">
+      <input type="checkbox" class="ck all" data-group="${kind}" title="Select all">
+      <div class="grow">${title} <span class="meta">· ${items.length} · ${size(total)}</span></div>
+      <span class="meta">${hint}</span></div><div class="list">` +
+      items.map(s => `<label class="row">
+        <input type="checkbox" class="ck pick" data-kind="review" data-group="${kind}" value="${s.id}" data-size="${s.size}">
+        ${ft(s.name)}
+        <div class="main"><div class="name" title="${esc(s.name)}">${esc(s.name)}</div>
+          <div class="sub">${chip(s.folder)}</div><div class="why" title="${esc(s.reason)}">${esc(s.reason)}</div></div>
+        <span class="side">${esc(s.size_h)}</span>
+        <button class="icon hover-only" data-reveal="${s.id}" title="Show in Finder">${icon("reveal")}</button>
+      </label>`).join("") + `</div></div>`;
+  }
+  $("#reviewBox").innerHTML = html;
+}
+
+/* ---------- tidy ---------- */
+function renderTidy(){
+  const list = S.tidy;
+  if (!list.length) { $("#tidyBox").innerHTML = `<div class="card">${emptyState("Everything's in its place", "No better homes found for your existing files.")}</div>`; return; }
+  $("#tidyBox").innerHTML = `<div class="card group"><div class="grouphead">
+    <input type="checkbox" class="ck all" data-group="tidy" title="Select all">
+    <div class="grow">Suggested moves <span class="meta">· ${list.length}</span></div></div><div class="list">` +
+    list.map(m => `<label class="row">
+      <input type="checkbox" class="ck pick" data-kind="tidy" data-group="tidy" value="${m.id}">
+      ${ft(m.name)}
+      <div class="main"><div class="name" title="${esc(m.name)}">${esc(m.name)}</div>
+        <div class="sub">${chip(m.from)}${arrow}${chip(m.to, true)}</div><div class="why" title="${esc(m.why)}">${esc(shortWhy(m.why))}</div></div>
+      <button class="icon hover-only" data-reveal="${m.id}" title="Show in Finder">${icon("reveal")}</button>
+    </label>`).join("") + `</div></div>`;
+}
+
+/* ---------- activity ---------- */
+function actRow(a){
+  let right;
+  if (a.action === "trash") right = `<span class="tag trash">In Trash</span>`;
+  else if (a.undone) right = `<span class="tag">Undone</span>`;
+  else if (a.can_undo) right = `<button class="hover-only" data-undo="${a.id}">${icon("undo")}Undo</button>`;
+  else right = `<span class="tag">Moved since</span>`;
+  const where = a.action === "trash" ? `${chip(a.from)}${arrow}<span class="chip">${icon("trash")}Trash</span>`
+                                     : `${chip(a.from)}${arrow}${chip(a.to, true)}`;
+  return `<div class="row">${ft(a.name)}
+    <div class="main"><div class="name" title="${esc(a.name)}">${esc(a.name)}</div>
+      <div class="sub">${where}</div><div class="why" title="${esc(a.why)}">${esc(shortWhy(a.why))}</div></div>
+    <span class="side">${esc(a.t.slice(11,16))}</span>${right}</div>`;
+}
+function shortWhy(w){
+  w = w || "";
+  if (w.startsWith("approved in app:")) return /duplicate|same contents/i.test(w) ? "You approved · exact duplicate" : "You approved · " + w.slice(17).toLowerCase();
+  if (w.startsWith("college subject:")) return "Matched college subject · " + w.slice(17).replace(/=.*$/, "");
+  if (w.startsWith("name pattern:")) return "Recognised by name · " + w.slice(14);
+  if (w.startsWith("downloaded from:")) return "Downloaded from " + w.slice(17);
+  if (w.startsWith("project ")) return "Project keyword · " + w.slice(8);
+  if (w.startsWith("file type")) return "By file type";
+  return w.replace(/ \(.*$/, "");
+}
+function dayLabel(d){
+  const today = new Date().toLocaleDateString("sv"), y = new Date(Date.now()-864e5).toLocaleDateString("sv");
+  if (d === today) return "Today"; if (d === y) return "Yesterday";
+  return new Date(d+"T12:00").toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});
+}
+function renderActivity(){
+  const q = $("#filter").value.toLowerCase();
+  const list = S.activity.filter(a => !q || (a.name+a.from+(a.to||"")+a.why).toLowerCase().includes(q)).slice(0, 200);
+  if (!list.length) { $("#actBox").innerHTML = `<div class="card">${q ? emptyState("No matches", "Try a different word.") : emptyState("No activity yet", "Moves will appear here.")}</div>`; return; }
+  const days = {}; list.forEach(a => (days[a.t.slice(0,10)] ||= []).push(a));
+  $("#actBox").innerHTML = Object.entries(days).map(([d, items]) =>
+    `<div class="day">${dayLabel(d)} · ${items.length}</div><div class="card list">${items.map(actRow).join("")}</div>`).join("");
+}
+
+/* ---------- try ---------- */
+const EXAMPLES = ["TCS392 unit 4 notes.pdf","Idioms worksheet 3.pdf","WhatsApp Image 2026-12-06 at 10.01.22.jpeg","offpay_logo_dark.png","Screenshot 2026-12-06 at 09.12.44.png","Syllabus.pdf"];
+$("#examples").innerHTML = EXAMPLES.map(e => `<button data-ex="${esc(e)}">${esc(e)}</button>`).join("");
+let tryTimer;
+async function doTry(){
+  const name = $("#tryIn").value.trim(); const out = $("#tryOut");
+  if (!name) { out.classList.remove("show"); return; }
+  const r = await api("explain", {name}); if (r.message) return toast(r.message);
+  const x = r.result;
+  const words = m => ((/\(([^)]*)\)/.exec(m) || [])[1] || "").replace(/keyword:/g, "").split(", ").filter(Boolean);
+  let college = "";
+  if (x.college) {
+    if (/^not sure|^too close|^no matching/.test(x.college)) {
+      const w = words(x.college);
+      college = `Not confident enough to file it in ~/Clg${w.length ? ` (only matched: ${w.join(", ")})` : ""}, so it's sorted by type instead.`;
+    } else if (x.rule.startsWith("college")) {
+      college = `Matched words: ${words(x.college).join(", ")}`;
+    }
+  }
+  out.innerHTML = `<div class="dest">${ft(x.name)} ${arrow} ${chip(x.dest, true)}</div>
+    <div class="why">${esc(shortWhy(x.rule))}</div>` + (college ? `<div class="why">${esc(college)}</div>` : "");
+  out.classList.add("show");
+}
+$("#tryIn").addEventListener("input", () => { clearTimeout(tryTimer); tryTimer = setTimeout(doTry, 250); });
+
+/* ---------- settings ---------- */
+function renderSettings(){
+  $("#setAuto").checked = !S.settings.paused;
+  $$("[data-s]").forEach(el => el.checked = S.settings[el.dataset.s]);
+  $$("[data-step]").forEach(el => { const v = S.settings[el.dataset.step];
+    el.querySelector("output").textContent = v ? `${v} days` : "Never"; });
+}
+const STEPS = [0, 3, 7, 14, 30, 60, 90];
+document.addEventListener("click", e => {
+  const st = e.target.closest(".stepper button"); if (!st) return;
+  const box = st.parentElement, key = box.dataset.step, cur = S.settings[key];
+  let i = STEPS.reduce((best, s, j) => Math.abs(s - cur) < Math.abs(STEPS[best] - cur) ? j : best, 0);
+  i = Math.max(0, Math.min(STEPS.length - 1, i + (st === box.firstElementChild ? -1 : 1)));
+  run("settings", {values: {[key]: STEPS[i]}}, true);
+});
+$("#setAuto").onchange = e => run("settings", {values:{paused: !e.target.checked}}).then(() => toast(e.target.checked ? "Automatic sorting is on" : "Paused — nothing will be moved"));
+document.addEventListener("change", e => { if (e.target.dataset.s) run("settings", {values:{[e.target.dataset.s]: e.target.checked}}); });
+
+/* ---------- selection ---------- */
+function clearSelection(){ $$(".ck").forEach(c => c.checked = false); }
+function updateSel(){
+  const view = (location.hash.slice(1) || "overview");
+  const kind = view === "review" ? "review" : view === "tidy" ? "tidy" : null;
+  const picks = kind ? $$(`.pick[data-kind="${kind}"]:checked`) : [];
+  $$(".ck.all").forEach(a => { const g = $$(`.pick[data-group="${a.dataset.group}"]`);
+    a.checked = g.length && g.every(c => c.checked); a.indeterminate = !a.checked && g.some(c => c.checked); });
+  const bar = $("#selbar");
+  if (!picks.length) { bar.classList.remove("show"); return; }
+  const n = picks.length;
+  if (kind === "review") {
+    const bytes = picks.reduce((a,c) => a + +c.dataset.size, 0);
+    $("#selTxt").innerHTML = `${n} selected <span>· ${size(bytes)}</span>`;
+    $("#selBtns").innerHTML = `<button id="keepBtn">Keep</button><button class="danger" id="trashBtn">${icon("trash")}Move to Trash</button>`;
+    $("#keepBtn").onclick = () => run("keep", {ids: picks.map(c => c.value)});
+    $("#trashBtn").onclick = () => confirmTrash(picks.map(c => c.value), bytes);
+  } else {
+    $("#selTxt").innerHTML = `${n} selected`;
+    $("#selBtns").innerHTML = `<button class="primary" id="tidyBtn">${icon("move")}Move ${n} file${n>1?"s":""}</button>`;
+    $("#tidyBtn").onclick = () => run("tidy", {ids: picks.map(c => c.value)});
+  }
+  bar.classList.add("show");
+}
+document.addEventListener("change", e => {
+  if (e.target.matches(".ck.all")) $$(`.pick[data-group="${e.target.dataset.group}"]`).forEach(c => c.checked = e.target.checked);
+  if (e.target.matches(".ck")) updateSel();
+});
+
+function confirmTrash(ids, bytes){
+  $("#mTitle").textContent = `Move ${ids.length} file${ids.length>1?"s":""} to the Trash?`;
+  $("#mText").textContent = `That frees ${size(bytes)} once you empty the Trash. Until then you can put any of them back.`;
+  $("#scrim").classList.add("show");
+  $("#mOk").onclick = () => { $("#scrim").classList.remove("show"); run("trash", {ids}); };
+}
+$("#mCancel").onclick = () => $("#scrim").classList.remove("show");
+$("#scrim").onclick = e => { if (e.target.id === "scrim") $("#scrim").classList.remove("show"); };
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("#scrim").classList.remove("show"); });
+
+/* ---------- misc clicks ---------- */
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.reveal) { e.preventDefault(); return api("reveal", {id: b.dataset.reveal}).then(r => toast(r.message)); }
+  if (b.dataset.undo) { b.disabled = true; return run("undo", {id: b.dataset.undo}); }
+  if (b.dataset.ex) { $("#tryIn").value = b.dataset.ex; return doTry(); }
+});
+$("#sortBtn").onclick = async () => { $("#sortBtn").disabled = true; await run("sort_now", {}); $("#sortBtn").disabled = false; };
+$("#openBtn").onclick = () => api("open_downloads");
+$("#filter").oninput = renderActivity;
+
+route();
+refresh();
+setInterval(() => api("heartbeat"), 20000);
+</script>
+</body></html>

@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Isle Bridge",
+  "version": "0.1.0",
+  "description": "Lets Isle show and control the video playing in this browser, including picture in picture.",
+  "permissions": ["nativeMessaging", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["<all_urls>"], "js": ["content.js"], "all_frames": true, "run_at": "document_idle" }
+  ]
+}

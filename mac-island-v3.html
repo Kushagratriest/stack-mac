@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Stack Mac Island v3</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:13px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;color:#fff;background:#0b0c0f}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+:root{--spring:cubic-bezier(.3,1.32,.5,1);--accent:#0a84ff;--prog:var(--accent);--notchW:190px;--barH:32px}
+.desk{position:relative;height:600px;overflow:hidden;background:radial-gradient(80% 70% at 25% 15%,#3a4652 0%,#1b222b 55%,#0e1116 100%)}
+.menubar{position:absolute;inset:0 0 auto 0;height:var(--barH);display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:13px;color:rgba(255,255,255,.9);background:rgba(0,0,0,.18)}
+.menubar .l{display:flex;gap:18px}.menubar .l b{font-weight:700}.menubar .r{display:flex;gap:14px;opacity:.85}
+.appwin{position:absolute;left:90px;top:70px;right:90px;bottom:40px;border-radius:12px;background:rgba(28,30,34,.75);box-shadow:0 30px 70px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.08)}
+.appwin p{position:absolute;inset:auto 0 45% 0;text-align:center;color:rgba(255,255,255,.3)}
+.desk.fs .menubar,.desk.fs .appwin{display:none}
+.desk.fs{background:#101214}
+.desk.fs::after{content:"Full-screen app";position:absolute;inset:auto 0 45% 0;text-align:center;color:rgba(255,255,255,.25)}
+
+/* ===== notch island ===== */
+.dyn{position:absolute;top:0;left:50%;translate:-50% 0;z-index:10;display:flex;align-items:flex-start}
+.isl{position:relative;width:var(--w,var(--notchW));height:var(--h,var(--barH));background:#000;border-radius:0 0 var(--r,10px) var(--r,10px);
+  transition:width .45s var(--spring),height .45s var(--spring),border-radius .4s var(--spring)}
+/* concave shoulders where the island meets the top edge */
+.isl::before,.isl::after{content:"";position:absolute;top:0;width:14px;height:14px;opacity:var(--sh,0);transition:opacity .2s}
+.isl::before{left:-14px;background:radial-gradient(circle at 0 100%,transparent 13.5px,#000 14px)}
+.isl::after{right:-14px;background:radial-gradient(circle at 100% 100%,transparent 13.5px,#000 14px)}
+.isl.big{--r:28px;--sh:1}.isl.chip{--r:20px;--sh:1}
+/* outline: dim track + progress traced just outside the notch */
+.ol{position:absolute;left:-3px;top:0;pointer-events:none;overflow:visible;transition:opacity .2s}
+.isl.big .ol,.isl.chip .ol{opacity:0}
+.ol path{fill:none;stroke-width:2.4;stroke-linecap:round}
+.ol .t{stroke:rgba(255,255,255,.16)}.ol .p{stroke:var(--prog);filter:drop-shadow(0 0 3px var(--prog));transition:stroke .4s}
+.shake{animation:shk .5s linear infinite}
+@keyframes shk{0%,100%{translate:0}25%{translate:-1.5px}75%{translate:1.5px}}
+/* cover bubble next to the notch */
+.bubble{position:absolute;left:calc(100% + 8px);top:2px;width:28px;height:28px;border-radius:50%;background:#000;display:grid;place-items:center;cursor:pointer;
+  transition:transform .5s var(--spring),opacity .25s}
+.bubble.hide{transform:translateX(-30px) scale(.2);opacity:0;pointer-events:none}
+.art{background:linear-gradient(140deg,#e2725b 0%,#a32f3a 55%,#3b0d1a 100%);flex:none}
+.bubble .art{width:20px;height:20px;border-radius:50%;animation:spin 8s linear infinite}
+.paused .bubble .art{animation-play-state:paused}
+@keyframes spin{to{rotate:360deg}}
+
+.view{position:absolute;left:0;right:0;bottom:0;padding:16px 22px 18px;opacity:0;pointer-events:none;transition:opacity .15s}
+.isl.big .view.on,.isl.chip .view.on{opacity:1;pointer-events:auto;transition:opacity .25s .15s}
+/* timer card */
+.trow{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.tl{min-width:0}.tl b{display:block;color:rgba(255,255,255,.5);font-size:12px;font-weight:600}
+.tl span{display:block;font-size:18px;font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbig{font:600 40px/1 ui-rounded,-apple-system,system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.tbig.dim{color:rgba(255,255,255,.5)}
+.tprog{height:4px;border-radius:2px;background:rgba(255,255,255,.14);margin:14px 0 14px;overflow:hidden}
+.tprog i{display:block;height:100%;background:var(--prog);border-radius:2px;transition:width 1s linear,background .4s}
+.tbtns{display:flex;gap:10px;align-items:center}
+.rb{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none}
+.rb svg{width:14px;height:14px;fill:currentColor}
+.rb.w{background:#fff;color:#000}.rb.g{background:rgba(255,255,255,.14);color:#fff}
+.tnext{margin-left:auto;font-size:12.5px;color:rgba(255,255,255,.75);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tnext em{font-style:normal;color:rgba(255,255,255,.45)}
+/* music card */
+.mrow{display:flex;gap:14px;align-items:center}
+.art.l{width:60px;height:60px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.mtxt{flex:1;min-width:0}.mtxt b{display:block;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mtxt span{color:rgba(255,255,255,.55);font-size:13.5px}.src{font-size:11px;color:rgba(255,255,255,.4);margin-top:1px}
+.wave{display:flex;align-items:center;gap:2px;height:16px;align-self:flex-start;margin-top:6px}
+.wave i{width:3px;border-radius:2px;background:#ff8a70;animation:wv 1s ease-in-out infinite}
+.wave i:nth-child(2){animation-duration:.7s;animation-delay:-.2s}.wave i:nth-child(3){animation-duration:1.1s;animation-delay:-.4s}.wave i:nth-child(4){animation-duration:.8s;animation-delay:-.1s}
+@keyframes wv{0%,100%{height:4px}50%{height:16px}}
+.paused .wave i{animation-play-state:paused;height:4px}
+.scrub{display:flex;align-items:center;gap:10px;margin:14px 0 8px;font-size:11.5px;color:rgba(255,255,255,.55);font-variant-numeric:tabular-nums}
+.bar{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}.bar i{display:block;height:100%;width:42%;background:#fff}
+.ctl{display:flex;justify-content:center;align-items:center;gap:38px}
+.ctl svg{fill:#fff;display:block}.ctl .s svg{width:26px;height:18px}.ctl .pp svg{width:30px;height:30px}
+/* capture */
+.capin{width:100%;height:44px;border-radius:22px;border:0;background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:15px;padding:0 18px;outline:none}
+.capin::placeholder{color:rgba(255,255,255,.4)}
+.parsed{display:flex;gap:6px;margin-top:10px;min-height:22px;flex-wrap:wrap}
+.tag{padding:2px 10px;border-radius:99px;background:rgba(255,255,255,.14);font-size:12px;font-weight:600}
+.caphint{color:rgba(255,255,255,.4);font-size:11.5px;margin-top:4px}
+/* notification pill */
+.nrow{display:flex;align-items:center;gap:12px}
+.nic{width:34px;height:34px;border-radius:10px;background:#1c1c1e;display:grid;place-items:center;flex:none}
+.nic i{width:9px;height:9px;border-radius:50%;background:#ff9f0a;box-shadow:0 0 8px #ff9f0a}.nic.ok i{background:#30d158;box-shadow:0 0 8px #30d158}
+.ntx{min-width:0}.ntx b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ntx span{display:block;color:rgba(255,255,255,.55);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nact{margin-left:auto;display:flex;gap:6px;flex:none}.nact button{padding:6px 13px;border-radius:99px;background:rgba(255,255,255,.14);font-weight:600;font-size:12.5px}
+.nact button.y{background:#fff;color:#000}
+
+/* full screen: corner pill (unchanged from today's build) */
+.corner{position:absolute;top:8px;right:10px;height:30px;padding:0 12px 0 9px;border-radius:15px;background:#000;display:none;align-items:center;gap:8px;font:600 13px ui-rounded,-apple-system;font-variant-numeric:tabular-nums;
+  box-shadow:0 0 0 1.5px var(--prog),0 0 10px -2px var(--prog);animation:pour .7s var(--spring)}
+.desk.fs .corner{display:flex}.desk.fs .dyn{display:none}
+@keyframes pour{from{transform:translate(-40vw,-20px) scale(.4);opacity:0}}
+.corner svg{width:16px;height:16px}.corner circle{fill:none;stroke-width:2.4}
+
+.panel{max-width:960px;margin:18px auto;padding:0 20px;color:#c9ced6}
+.panel h1{font-size:17px;color:#fff;margin-bottom:6px}.panel p{max-width:80ch;margin-bottom:10px}
+.panel kbd{font:12px ui-monospace,monospace;background:#20242c;border:1px solid #333a46;border-radius:5px;padding:1px 6px}
+.seg{display:inline-flex;gap:4px;background:#161a22;border:1px solid #2a303c;border-radius:9px;padding:3px;margin:4px 8px 8px 0;flex-wrap:wrap}
+.seg button{color:#a9b0bb;padding:6px 12px;border-radius:6px}.seg button.on{background:#2c3442;color:#fff}
+</style></head><body>
+<div class="desk" id="desk">
+  <div class="menubar"><div class="l"><b></b><b>Safari</b><span>File</span><span>Edit</span><span>View</span></div><div class="r"><span>⌁</span><span>Sun 6 Dec 21:40</span></div></div>
+  <div class="appwin"><p>Any app. The island lives in the notch.</p></div>
+
+  <div class="dyn" id="dyn">
+    <div class="isl" id="isl">
+      <svg class="ol" id="ol"><path class="t" id="olt"/><path class="p" id="olp"/></svg>
+      <div class="view" id="v-timer">
+        <div class="trow"><div class="tl"><b id="tlab">Focusing</b><span>Groups &amp; Counting</span></div><div class="tbig" id="tbig">36:21</div></div>
+        <div class="tprog"><i id="tprog"></i></div>
+        <div class="tbtns">
+          <button class="rb w" id="pp" title="Pause"><svg viewBox="0 0 14 14" id="ppi"><rect x="2" y="1" width="3.6" height="12" rx="1"/><rect x="8.4" y="1" width="3.6" height="12" rx="1"/></svg></button>
+          <button class="rb g" id="fin" title="Finish"><svg viewBox="0 0 14 14"><path d="M2.5 2.5l9 9m0-9l-9 9" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+          <span class="tnext">Next: Logic &amp; Proofs, 21:10 <em>· 4h today · exam in 1d 12h</em></span>
+        </div>
+      </div>
+      <div class="view" id="v-music">
+        <div class="mrow"><div class="art l"></div><div class="mtxt"><b>O Re Piya</b><span>Salim–Sulaiman</span><div class="src">Spotify</div></div><div class="wave"><i></i><i></i><i></i><i></i></div></div>
+        <div class="scrub"><span id="el">2:04</span><div class="bar"><i id="mb"></i></div><span id="rem">-2:51</span></div>
+        <div class="ctl">
+          <button class="s" title="Previous"><svg viewBox="0 0 26 18"><path d="M25 1L14 9L25 17zM13 1L2 9L13 17z"/></svg></button>
+          <button class="pp" id="mpp" title="Play/Pause"><svg viewBox="0 0 30 30" id="mppi"><rect x="7" y="4" width="5.5" height="22" rx="1.5"/><rect x="17.5" y="4" width="5.5" height="22" rx="1.5"/></svg></button>
+          <button class="s" title="Next"><svg viewBox="0 0 26 18"><path d="M1 1L12 9L1 17zM13 1L24 9L13 17z"/></svg></button>
+        </div>
+      </div>
+      <div class="view" id="v-cap">
+        <input class="capin" id="capin" placeholder="Add a task" autocomplete="off">
+        <div class="parsed" id="parsed"></div><div class="caphint">Enter adds to To-do · Esc closes · <span id="kname">⌥ Space</span> from anywhere</div>
+      </div>
+      <div class="view" id="v-note">
+        <div class="nrow"><div class="nic" id="nic"><i></i></div><div class="ntx"><b id="nt">Claude needs you</b><span id="nb">“Stack for Windows” is waiting for an answer</span></div>
+          <div class="nact" id="nact"><button data-a="no">Not now</button><button class="y" data-a="yes">Open</button></div></div>
+      </div>
+    </div>
+    <div class="bubble" id="bubble" title="Now playing"><div class="art"></div></div>
+  </div>
+
+  <div class="corner" id="corner"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" stroke="rgba(255,255,255,.2)"/><circle cx="8" cy="8" r="6" id="cra" stroke="var(--prog)" stroke-dasharray="37.7" transform="rotate(-90 8 8)" stroke-linecap="round"/></svg><span id="cct">36:21</span></div>
+</div>
+
+<div class="panel">
+  <h1>Stack Mac island v3: the Windows cards, in your notch</h1>
+  <p>Compact stays as today: the notch outline with its dim track and progress. New: <b>hover the notch</b> for the timer card, <b>hover the round cover</b> beside the notch for the music card (only while Spotify plays). <kbd id="kb">⌥ Space</kbd> opens quick capture (try “groups revision tomorrow 6pm”). Notifications drop out as a wide pill with real buttons.</p>
+  <div class="seg" id="demo">
+    <button data-d="both" class="on">Timer + Spotify</button><button data-d="timer">Timer only</button><button data-d="music">Spotify only</button>
+  </div>
+  <div class="seg" id="demo2">
+    <button data-d="cap">Quick capture</button><button data-d="claude">Claude alert</button><button data-d="done">Session done</button>
+    <button data-d="end">Jump to last 70 s</button><button data-d="fs">Full-screen app</button>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s), isl = $("#isl"), bubble = $("#bubble"), desk = $("#desk");
+let mode = "both", open = null, left = 36 * 60 + 21, running = true, playing = true, mpos = 124; const LEN = 3600, MLEN = 295;
+const NW = 190, BH = 32;
+const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+function outline() {   // left, bottom, right edges just outside the notch
+  const o = 1.8, r = 10, L = 3, R = NW + 3, h = BH;
+  const d = `M${L - o} 0 V${h - r} A${r + o} ${r + o} 0 0 0 ${L + r} ${h + o} H${R - r} A${r + o} ${r + o} 0 0 0 ${R + o} ${h - r} V0`;
+  $("#ol").setAttribute("width", NW + 6); $("#ol").setAttribute("height", BH + 6);
+  $("#olt").setAttribute("d", d); $("#olp").setAttribute("d", d);
+  const len = $("#olp").getTotalLength(); $("#olp").style.strokeDasharray = len; return len;
+}
+const OLEN = outline();
+function color() { if (left <= 60) return "#ff453a"; if (left / LEN <= .15) return "#ff9f0a"; return "#0a84ff"; }
+function paint() {
+  const done = 1 - left / LEN, c = color();
+  document.documentElement.style.setProperty("--prog", c);
+  $("#olp").style.strokeDashoffset = OLEN * (1 - done);
+  $("#tbig").textContent = fmt(left); $("#tbig").classList.toggle("dim", !running);
+  $("#tlab").textContent = running ? "Focusing" : "Paused";
+  $("#tprog").style.width = (100 * done) + "%";
+  $("#cct").textContent = fmt(left); $("#cra").style.strokeDashoffset = 37.7 * (1 - done);
+  const sh = running && left <= 10 && left > 0;
+  isl.classList.toggle("shake", sh && !open); $("#corner").classList.toggle("shake", sh);
+  $("#ol").style.display = mode === "music" ? "none" : "";
+  $("#el").textContent = fmt(mpos); $("#rem").textContent = "-" + fmt(MLEN - mpos); $("#mb").style.width = (100 * mpos / MLEN) + "%";
+}
+function compact() {
+  const showBubble = mode !== "timer" && playing !== null;
+  bubble.classList.toggle("hide", !showBubble || !!open || mode === "timer");
+  desk.classList.toggle("paused", !playing);
+}
+const SIZES = {timer: [400, 150], music: [400, 178], cap: [420, 104], note: [440, 66]};
+function expand(which) {
+  open = which;
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v-" + which));
+  const [w, h] = SIZES[which];
+  isl.style.setProperty("--w", w + "px"); isl.style.setProperty("--h", (BH + h) + "px");
+  isl.classList.toggle("big", which !== "note"); isl.classList.toggle("chip", which === "note");
+  isl.classList.remove("shake"); compact();
+  if (which === "cap") setTimeout(() => $("#capin").focus(), 180);
+}
+function collapse() {
+  open = null; isl.classList.remove("big", "chip");
+  isl.style.removeProperty("--w"); isl.style.removeProperty("--h"); compact(); $("#capin").blur();
+}
+isl.addEventListener("mouseenter", () => { if (!open) expand(mode === "music" ? "music" : "timer"); });
+bubble.addEventListener("mouseenter", () => { if (!open) expand("music"); });
+$("#dyn").addEventListener("mouseleave", () => { if (open === "timer" || open === "music") collapse(); });
+document.addEventListener("keydown", e => {
+  if (e.altKey && e.code === "Space") { e.preventDefault(); expand("cap"); }
+  if (e.key === "Escape" && open) collapse();
+});
+const UNITS = ["logic", "relations", "groups", "graphs", "probability"];
+$("#capin").addEventListener("input", e => { const v = e.target.value.toLowerCase(), t = [];
+  const d = v.match(/\b(today|tonight|tomorrow|mon|tue|wed|thu|fri|sat|sun)\w*/), tm = v.match(/\b\d{1,2}(:\d{2})?\s?(am|pm)\b/);
+  if (d || tm) t.push(`<span class="tag">${d ? d[0][0].toUpperCase() + d[0].slice(1) : "Today"}${tm ? " " + tm[0] : ""}</span>`);
+  const u = UNITS.find(x => v.includes(x)); if (u) t.push(`<span class="tag">${u[0].toUpperCase() + u.slice(1)}</span>`);
+  $("#parsed").innerHTML = t.join(""); });
+$("#capin").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.value.trim()) { e.target.value = ""; $("#parsed").innerHTML = '<span class="tag">✓ Added to To-do</span>'; setTimeout(() => { $("#parsed").innerHTML = ""; collapse(); }, 900); } });
+$("#nact").addEventListener("click", e => { if (e.target.closest("button")) collapse(); });
+$("#pp").onclick = () => { running = !running; $("#pp").title = running ? "Pause" : "Resume";
+  $("#ppi").innerHTML = running ? '<rect x="2" y="1" width="3.6" height="12" rx="1"/><rect x="8.4" y="1" width="3.6" height="12" rx="1"/>' : '<path d="M3 1.2v11.6L12.5 7z"/>'; paint(); };
+$("#fin").onclick = () => { left = 0; paint(); note("done"); };
+$("#mpp").onclick = () => { playing = !playing; $("#mppi").innerHTML = playing ? '<rect x="7" y="4" width="5.5" height="22" rx="1.5"/><rect x="17.5" y="4" width="5.5" height="22" rx="1.5"/>' : '<path d="M8 3.5v23L26 15z"/>'; compact(); };
+function note(k) {
+  const c = k === "claude";
+  $("#nt").textContent = c ? "Claude needs you" : "50 min on Groups & Counting";
+  $("#nb").textContent = c ? "“Stack for Windows” is waiting for an answer" : "Nice work. Next: Logic & Proofs";
+  $("#nic").classList.toggle("ok", !c);
+  $("#nact").innerHTML = c ? '<button>Not now</button><button class="y">Open</button>' : '<button>Not now</button><button class="y">Start 5-min break</button>';
+  expand("note"); setTimeout(() => open === "note" && collapse(), 7000);
+}
+$("#demo").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll("#demo button").forEach(x => x.classList.toggle("on", x === b)); mode = b.dataset.d; collapse(); paint(); };
+$("#demo2").onclick = e => { const b = e.target.closest("button"); if (!b) return; const d = b.dataset.d;
+  if (d === "cap") expand("cap");
+  if (d === "claude" || d === "done") note(d);
+  if (d === "end") { left = 70; running = true; paint(); }
+  if (d === "fs") { desk.classList.toggle("fs"); b.classList.toggle("on"); b.textContent = desk.classList.contains("fs") ? "Back to desktop" : "Full-screen app"; } };
+setInterval(() => { if (running && left > 0) left--; if (playing) mpos = (mpos + 1) % MLEN; paint(); }, 1000);
+compact(); paint();
+</script>
+</body></html>

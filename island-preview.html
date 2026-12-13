@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Stack Island</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{background:transparent;overflow:hidden;height:100%}
+body{font:13px/1.4 "Segoe UI Variable","Segoe UI",-apple-system,system-ui,sans-serif;color:#fff;user-select:none}
+body.demo{background:radial-gradient(70% 60% at 30% 20%,#244a6e 0%,#11233b 50%,#0a1222 100%)}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+:root{--spring:cubic-bezier(.32,1.3,.5,1);--accent:#0a84ff}
+
+.dyn{position:absolute;top:12px;left:50%;translate:-50% 0;display:flex;gap:8px;align-items:flex-start}
+.pill{background:#000;color:#fff;border-radius:999px;height:37px;width:var(--w,196px);position:relative;overflow:hidden;
+  transition:width .55s var(--spring),height .55s var(--spring),border-radius .45s var(--spring);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.pill.big{border-radius:40px}
+.bubble{width:37px;height:37px;border-radius:50%;background:#000;display:grid;place-items:center;flex:none;cursor:pointer;
+  transition:transform .5s var(--spring),opacity .3s;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.bubble.hide{transform:scale(.2);opacity:0;pointer-events:none;position:absolute;right:0}
+.art{background:linear-gradient(140deg,#e2725b 0%,#a32f3a 55%,#3b0d1a 100%) center/cover;border-radius:6px;flex:none}
+.art.s{width:23px;height:23px;border-radius:7px}
+.bubble .art{width:25px;height:25px;border-radius:50%}
+.lead,.trail{position:absolute;top:0;height:37px;display:flex;align-items:center;gap:7px;transition:opacity .2s}
+.lead{left:11px}.trail{right:13px}
+.pill.big .lead,.pill.big .trail{opacity:0}
+.timeicon{width:20px;height:20px}
+.timeicon circle{fill:none;stroke-width:2.6;stroke-linecap:round}.timeicon .t{stroke:rgba(255,255,255,.18)}.timeicon .a{stroke:var(--accent)}
+.ctime{font:600 15px/1 "Segoe UI Variable Display",-apple-system,system-ui;font-variant-numeric:tabular-nums;color:#fff}
+.idle{font-size:12.5px;font-weight:600;color:rgba(255,255,255,.75)}
+.wave{display:flex;align-items:center;gap:2px;height:16px}
+.wave i{width:3px;border-radius:2px;background:#ff8a70;animation:wv 1s ease-in-out infinite}
+.wave i:nth-child(1){animation-duration:.9s}.wave i:nth-child(2){animation-duration:.7s;animation-delay:-.2s}.wave i:nth-child(3){animation-duration:1.1s;animation-delay:-.4s}.wave i:nth-child(4){animation-duration:.8s;animation-delay:-.1s}.wave i:nth-child(5){animation-duration:1s;animation-delay:-.5s}
+@keyframes wv{0%,100%{height:4px}50%{height:16px}}
+.paused .wave i{animation-play-state:paused}
+.view{position:absolute;inset:0;padding:18px 22px;opacity:0;pointer-events:none;transition:opacity .2s}
+.pill.big .view.on{opacity:1;pointer-events:auto;transition:opacity .3s .18s}
+/* music card */
+.mrow{display:flex;gap:14px;align-items:center}
+.art.l{width:60px;height:60px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.mtxt{flex:1;min-width:0}.mtxt b{display:block;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mtxt span{display:block;color:rgba(255,255,255,.55);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.src{font-size:11px;color:rgba(255,255,255,.4);margin-top:2px}
+.scrub{display:flex;align-items:center;gap:10px;margin:16px 0 10px;font-size:11.5px;color:rgba(255,255,255,.55);font-variant-numeric:tabular-nums}
+.bar{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}.bar i{display:block;height:100%;width:0;background:#fff;border-radius:3px;transition:width 1s linear}
+.ctl{display:flex;justify-content:center;align-items:center;gap:34px}
+.ctl button{font-size:26px;line-height:1;opacity:.95}.ctl .pp{font-size:34px}
+/* timer card */
+.trow{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.tl{min-width:0}
+.tl b{display:block;color:rgba(255,255,255,.5);font-size:12px;font-weight:600;letter-spacing:.01em}
+.tl span{display:block;font-size:18px;font-weight:600;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbig{font:600 40px/1 "Segoe UI Variable Display",-apple-system,system-ui;font-variant-numeric:tabular-nums;color:#fff;letter-spacing:-.02em}
+.tprog{height:4px;border-radius:2px;background:rgba(255,255,255,.14);margin:16px 0 14px;overflow:hidden}
+.tprog i{display:block;height:100%;width:0;background:var(--accent);border-radius:2px;transition:width 1s linear}
+.tbtns{display:flex;gap:12px;align-items:center}
+.rb{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:14px;flex:none}
+.rb.w{background:#fff;color:#000}.rb.g{background:rgba(255,255,255,.14);color:#fff}
+.tnext{margin-left:auto;align-self:center;font-size:12.5px;line-height:1.5;color:rgba(255,255,255,.75);text-align:right}
+.tnext em{font-style:normal;color:rgba(255,255,255,.45)}
+/* capture */
+.capin{width:100%;height:46px;border-radius:23px;border:0;background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:15px;padding:0 18px;outline:none;user-select:text}
+.parsed{display:flex;gap:6px;margin-top:10px;min-height:24px}.tag{padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.14);font-size:12px;font-weight:600}
+.caphint{color:rgba(255,255,255,.4);font-size:11.5px;margin-top:4px}
+/* notification */
+.nrow{display:flex;align-items:center;gap:12px;height:100%}
+.nic{width:38px;height:38px;border-radius:11px;background:#1c1c1e;display:grid;place-items:center;font-size:18px;flex:none}
+.ntx{min-width:0}.ntx b{display:block;font-size:14px}
+.ntx span{display:block;color:rgba(255,255,255,.55);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nact{margin-left:auto;display:flex;gap:6px;flex:none}.nact button{padding:7px 13px;border-radius:99px;background:rgba(255,255,255,.14);font-weight:600;font-size:12.5px}
+.nact button.y{background:#fff;color:#000}
+#v-note{padding:0 18px}
+</style></head><body>
+<div class="dyn" id="dyn">
+  <div class="pill" id="pill">
+    <div class="lead" id="lead"></div>
+    <div class="trail" id="trail"></div>
+    <div class="view" id="v-timer">
+      <div class="trow"><div class="tl"><b id="tmode">Focusing</b><span id="tunit"></span></div><div class="tbig" id="tbig">0:00</div></div>
+      <div class="tprog"><i id="tprog"></i></div>
+      <div class="tbtns"><button class="rb w" id="tpause" title="Pause">❚❚</button><button class="rb g" id="tdone" title="Finish">✕</button><span class="tnext" id="tnext"></span></div>
+    </div>
+    <div class="view" id="v-music">
+      <div class="mrow"><div class="art l" id="mart"></div><div class="mtxt"><b id="mtitle"></b><span id="martist"></span><div class="src" id="msrc"></div></div><div class="wave"><i></i><i></i><i></i><i></i><i></i></div></div>
+      <div class="scrub"><span id="mpos">0:00</span><div class="bar"><i id="mbar"></i></div><span id="mleft">-0:00</span></div>
+      <div class="ctl"><button data-m="previous" title="Previous">⏮</button><button class="pp" data-m="play_pause" id="mpp" title="Play/Pause">⏸</button><button data-m="next" title="Next">⏭</button></div>
+    </div>
+    <div class="view" id="v-cap">
+      <input class="capin" id="capin" placeholder="Add a task" autocomplete="off" spellcheck="false">
+      <div class="parsed" id="parsed"></div><div class="caphint">Enter to add · Esc to close · Ctrl + Space from anywhere</div>
+    </div>
+    <div class="view" id="v-note">
+      <div class="nrow"><div class="nic" id="nic">🔔</div><div class="ntx"><b id="ntitle"></b><span id="nbody"></span></div><div class="nact" id="nact"></div></div>
+    </div>
+  </div>
+  <div class="bubble hide" id="bubble" title="Now playing"><div class="art" id="bart"></div></div>
+</div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s), pill = $("#pill"), bubble = $("#bubble");
+const TOKEN = new URLSearchParams(location.search).get("t");
+const CARD = {timer: [400, 158], music: [400, 190], cap: [420, 112], note: [430, 74]};
+const SHADOW_X = 32, SHADOW_B = 7, TOP = 12, GAP = 8, BUBBLE = 37, RING = 47.1;
+
+let state = null;          // last /api/island_state reply
+let media = {};            // last api.media() reply
+let shownTimer = null;     // {remaining, length, running} ticking locally between polls
+let mediaPos = 0;
+let open = null, shrinkTimer = 0, units = [], answered = new Set();
+
+const fmt = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
+const dur = s => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
+const setArt = (el, url) => { el.style.backgroundImage = url ? `url("${url}")` : ""; };
+
+// ---------------------------------------------------------------- backends
+let api = window.pywebview && window.pywebview.api;
+async function post(action, body = {}) {
+  const r = await fetch(`/api/${action}`, {method: "POST", headers: {"Content-Type": "application/json", "X-Stack-Token": TOKEN}, body: JSON.stringify(body)});
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+  return r.json();
+}
+if (!TOKEN) installDemo();
+window.addEventListener("pywebviewready", () => { api = window.pywebview.api; layout(); });
+
+// ---------------------------------------------------------------- activities
+const hasTimer = () => !!shownTimer && (shownTimer.running || shownTimer.remaining < shownTimer.length);
+const hasMusic = () => !!media.title;
+function mode() { const t = hasTimer(), m = hasMusic(); return t && m ? "both" : t ? "timer" : m ? "music" : "idle"; }
+
+// Native window = island + room for its shadow. Grow before the spring animation, shrink after it,
+// so the area around the island never blocks clicks to the apps below.
+function nativeSize() {
+  const m = mode();
+  if (open) return [CARD[open][0] + 2 * SHADOW_X, TOP + CARD[open][1] + SHADOW_B];
+  const w = parseInt(pill.style.getPropertyValue("--w")) + (m === "both" ? GAP + BUBBLE : 0);
+  return [w + 2 * SHADOW_X, TOP + 37 + SHADOW_B];
+}
+let lastSize = "";
+function fitWindow(delay) {
+  clearTimeout(shrinkTimer);
+  const apply = () => { const [w, h] = nativeSize(), k = w + "x" + h; if (k !== lastSize && api && api.resize) { lastSize = k; api.resize(w, h); } };
+  delay ? (shrinkTimer = setTimeout(apply, delay)) : apply();
+}
+
+function compact() {
+  const m = mode(), lead = $("#lead"), trail = $("#trail");
+  if (m === "music") {
+    lead.innerHTML = `<div class="art s" id="sart"></div>`; setArt($("#sart"), media.thumbnail);
+    trail.innerHTML = `<div class="wave"><i></i><i></i><i></i><i></i></div>`;
+    pill.style.setProperty("--w", "200px");
+  } else if (m === "idle") {
+    const ex = state && state.exam;
+    trail.innerHTML = "";
+    lead.innerHTML = `<span class="idle">${ex && ex.title ? `${esc(ex.title)} · ${dur(ex.countdown_seconds)}` : state ? `${dur((state.today_min || 0) * 60)} today` : "Stack"}</span>`;
+    pill.style.setProperty("--w", "196px");
+  } else {
+    lead.innerHTML = `<svg class="timeicon" viewBox="0 0 20 20"><circle class="t" cx="10" cy="10" r="7.5"/><circle class="a" id="ra" cx="10" cy="10" r="7.5" transform="rotate(-90 10 10)" style="stroke-dasharray:${RING}"/></svg>`;
+    trail.innerHTML = `<span class="ctime" id="ct"></span>`;
+    pill.style.setProperty("--w", "196px");
+  }
+  pill.classList.toggle("paused", !media.playing);
+  bubble.classList.toggle("hide", m !== "both");
+  paint();
+}
+function layout() { if (!open) { compact(); fitWindow(560); } }
+
+function expand(which) {
+  open = which;
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v-" + which));
+  fitWindow(0);
+  pill.style.setProperty("--w", CARD[which][0] + "px"); pill.style.height = CARD[which][1] + "px"; pill.classList.add("big");
+  bubble.classList.add("hide");
+  if (which === "cap") { loadUnits(); setTimeout(() => $("#capin").focus(), 200); }
+  paint();
+}
+function collapse() {
+  if (open === "note" && state && state.notice) answered.add(state.notice.id);
+  open = null; pill.classList.remove("big"); pill.style.height = "37px";
+  compact(); fitWindow(560);
+}
+window.openCapture = () => expand("cap");
+
+// ---------------------------------------------------------------- painting (every second)
+function paint() {
+  if (shownTimer) {
+    const {remaining: r, length: len, running} = shownTimer, done = len ? 1 - r / len : 0;
+    const ct = $("#ct"); if (ct) ct.textContent = fmt(r);
+    const ra = $("#ra"); if (ra) ra.style.strokeDashoffset = RING * (1 - done);
+    $("#tbig").textContent = fmt(r);
+    $("#tprog").style.width = (100 * done) + "%";
+    $("#tpause").textContent = running ? "❚❚" : "▶"; $("#tpause").title = running ? "Pause" : "Resume";
+  }
+  if (hasMusic()) {
+    const d = media.duration || 0;
+    $("#mpos").textContent = fmt(mediaPos); $("#mleft").textContent = "-" + fmt(d - mediaPos);
+    $("#mbar").style.width = d ? (100 * mediaPos / d) + "%" : "0";
+    $("#mpp").textContent = media.playing ? "⏸" : "▶";
+  }
+}
+setInterval(() => {
+  if (shownTimer && shownTimer.running) shownTimer.remaining = Math.max(0, shownTimer.remaining - 1);
+  if (media.playing) mediaPos = Math.min(media.duration || Infinity, mediaPos + 1);
+  paint();
+}, 1000);
+
+function applyState(s) {
+  const before = mode();
+  state = s;
+  const t = s.timer;
+  shownTimer = t ? {remaining: t.remaining, length: t.length, running: !!t.running} : null;
+  if (t) {
+    $("#tmode").textContent = t.mode === "break" ? "Break" : t.running ? "Focusing" : "Paused";
+    $("#tunit").textContent = t.title || "Focus";
+    const next = typeof t.next === "string" ? t.next : t.next && t.next.title;
+    const extra = [`${dur((s.today_min || 0) * 60)} today`, s.exam && s.exam.countdown_seconds > 0 ? `exam in ${dur(s.exam.countdown_seconds)}` : ""].filter(Boolean).join(" · ");
+    $("#tnext").innerHTML = (next ? `Next: ${esc(next)}<br>` : "") + `<em>${esc(extra)}</em>`;
+  }
+  const n = s.notice;
+  if (n && !answered.has(n.id) && open !== "cap") {
+    $("#nic").textContent = n.icon || "🔔";
+    $("#ntitle").textContent = n.title || ""; $("#nbody").textContent = n.body || "";
+    const acts = n.actions || [];
+    $("#nact").innerHTML = acts.map((a, i) => `<button class="${i === acts.length - 1 ? "y" : ""}" data-a="${esc(a)}">${esc(a)}</button>`).join("");
+    if (open !== "note") expand("note");
+  } else if (open === "note" && !n) collapse();
+  if (mode() !== before) layout(); else if (!open) paint();
+}
+function applyMedia(m) {
+  const before = mode(), track = media.title + "\n" + media.artist, thumb = media.thumbnail;
+  media = m || {};
+  mediaPos = media.position || 0;
+  if (hasMusic()) {
+    $("#mtitle").textContent = media.title; $("#martist").textContent = media.artist || "";
+    $("#msrc").textContent = media.app || "";
+    if (media.thumbnail !== thumb || media.title + "\n" + media.artist !== track) {
+      [$("#mart"), $("#bart"), $("#sart")].forEach(el => el && setArt(el, media.thumbnail));
+    }
+  }
+  pill.classList.toggle("paused", !media.playing);
+  if (open === "music" && !hasMusic()) collapse();
+  else if (mode() !== before) layout(); else paint();
+}
+
+async function poll() {
+  try { applyState(await post("island_state")); } catch (e) { /* server restarting: keep last view */ }
+  if (api && api.media) { try { applyMedia(await api.media()); } catch (e) { applyMedia({}); } }
+}
+poll(); setInterval(poll, 1000);
+
+// ---------------------------------------------------------------- interaction
+pill.addEventListener("mouseenter", () => { if (open) return; const m = mode(); if (m !== "idle") expand(m === "music" ? "music" : "timer"); });
+pill.addEventListener("click", () => { if (!open && mode() === "idle" && api && api.open_main) api.open_main(); });
+bubble.addEventListener("mouseenter", () => expand("music"));
+$("#dyn").addEventListener("mouseleave", () => { if (open === "timer" || open === "music") collapse(); });
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey && e.code === "Space") { e.preventDefault(); expand("cap"); }
+  if (e.key === "Escape" && open) collapse();
+});
+
+$("#tpause").addEventListener("click", () => timerOp(shownTimer && shownTimer.running ? "timer_pause" : "timer_start"));
+$("#tdone").addEventListener("click", () => timerOp("timer_complete"));
+async function timerOp(op) { try { await post("study", {op, args: {}}); } catch (e) { $("#tmode").textContent = e.message; } poll(); }
+
+$("#v-music").addEventListener("click", async e => {
+  const b = e.target.closest("[data-m]"); if (!b || !api) return;
+  if (b.dataset.m === "play_pause") { media.playing = !media.playing; paint(); }
+  await api.media_control(b.dataset.m); poll();
+});
+
+$("#nact").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b || !state.notice) return;
+  const id = state.notice.id; answered.add(id); collapse();
+  try { await post("notice_answer", {id, action: b.dataset.a}); } catch (e) { /* the notice will come back on the next poll */ answered.delete(id); }
+});
+
+// capture: chips are a live preview; the server does the real parsing
+async function loadUnits() {
+  try { const s = await post("state"); units = ((s.study && s.study.exams) || []).flatMap(x => (x.units || []).map(u => u.title)); } catch (e) { units = []; }
+}
+const DAYS = /\b(today|tonight|tomorrow|mon(day)?|tue(sday)?|wed(nesday)?|thu(rsday)?|fri(day)?|sat(urday)?|sun(day)?)\b/;
+const TIME = /\b\d{1,2}(:\d{2})?\s?(am|pm)\b/;
+function chips(text) {
+  const v = text.toLowerCase(), out = [], d = v.match(DAYS), tm = v.match(TIME);
+  if (d || tm) out.push(`📅 ${d ? d[0][0].toUpperCase() + d[0].slice(1) : "Today"}${tm ? " " + tm[0] : ""}`);
+  const u = units.find(t => t.toLowerCase().split(/[^a-z0-9]+/).some(w => w.length > 3 && v.includes(w)));
+  if (u) out.push(`📘 ${u}`);
+  return out;
+}
+const showTags = tags => { $("#parsed").innerHTML = tags.map(t => `<span class="tag">${esc(t)}</span>`).join(""); };
+$("#capin").addEventListener("input", e => showTags(chips(e.target.value)));
+$("#capin").addEventListener("keydown", async e => {
+  const text = e.target.value.trim();
+  if (e.key !== "Enter" || !text) return;
+  try { await post("capture", {text}); e.target.value = ""; showTags(["✓ Added to To-do"]); setTimeout(() => open === "cap" && collapse(), 900); }
+  catch (err) { showTags([err.message || "Could not add"]); }
+});
+
+// ---------------------------------------------------------------- standalone preview
+// Opened without ?t= (e.g. straight from disk): fake the server and the media session.
+function installDemo() {
+  document.body.classList.add("demo");
+  const now = () => Date.now() / 1000;
+  const clock = (value, dir) => ({value, since: now(), on: true,
+    read() { return this.on ? this.value + dir * (now() - this.since) : this.value; },
+    toggle(on) { this.value = this.read(); this.since = now(); this.on = on; }});
+  const left = clock(36 * 60 + 21, -1), song = clock(124, 1), t0 = now();
+  const timer = {mode: "focus", length: 3600, title: "Groups & Counting", next: "Logic & Proofs, 21:10"};
+  let noticeGone = false;
+  window.fetch = async (url, opt) => {
+    const action = url.split("/").pop(), body = JSON.parse(opt.body || "{}");
+    const reply = {
+      island_state: () => ({timer: {...timer, running: left.on, remaining: Math.round(left.read())}, today_min: 240,
+        exam: {title: "Discrete Structures", countdown_seconds: 129600},
+        notice: now() - t0 > 8 && !noticeGone ? {id: "n1", title: "Sorter", body: "Move “Unit 3 notes.pdf” to Maths?", actions: ["Not now", "Move"]} : null}),
+      state: () => ({study: {exams: [{units: ["Logic & Proofs", "Relations & Functions", "Groups & Counting", "Graphs & Trees", "Probability"].map(title => ({title}))}]}}),
+      study: () => { if (body.op === "timer_complete") left.value = timer.length; left.toggle(body.op === "timer_start"); return {}; },
+      capture: () => ({task: {title: body.text}}),
+      notice_answer: () => { noticeGone = true; return {}; },
+    }[action]();
+    return {ok: true, json: async () => reply};
+  };
+  api = {
+    media: async () => ({title: "O Re Piya", artist: "Salim–Sulaiman", app: "Spotify", playing: song.on, position: song.read(), duration: 295, thumbnail: ""}),
+    media_control: async a => { if (a === "play_pause") song.toggle(!song.on); return true; },
+    resize: () => {}, open_main: () => {},
+  };
+}
+</script>
+</body></html>

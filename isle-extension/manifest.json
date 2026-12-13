@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Stack Island",
+  "version": "1.5",
+  "description": "Shows the video playing in this browser on Stack's notch island, with play, pause and seek. Talks only to Stack on this Mac.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAp/ODS1wBFNRommfUxz3l+Wf4K9Y7f+0lvOgSUQg5oDwia6jeejliKMu+ufGj7JAo7xtegOTLBkpN5BOyp8yE1YhKZ/Qdks40efPlLzNecH+ilIJ8IShm17xjw4d4+sPivLLamfkqGou57aO7sUxbtN6xVW20aK5BBhLyimFyq0Ao3B+f0KBi6+QdMqtbYPPcg0/QFZEUiKOSWW6fOUgJ4/Lhl9c1ZgMzZLvG17s2tSC5B19GV6QBcgxSGO341BxM1i7J+SsoPfmEyAafEYhDW9rRFP+9O2D29Sd6B/KX9pfwKVcx1842EETq/A+0ah7Kepaw68EROu0KJ6bpg11GoQIDAQAB",
+  "permissions": [
+    "nativeMessaging",
+    "scripting",
+    "activeTab"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "pip": {
+      "suggested_key": {
+        "default": "Alt+Shift+P",
+        "mac": "Alt+Shift+P"
+      },
+      "description": "Picture in picture for the video Stack shows"
+    }
+  }
+}

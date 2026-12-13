@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Island prototype</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#0e0f0d;color:#f2f2f2;font:13px/1.4 -apple-system,system-ui,sans-serif;min-height:100vh}
+.screen{position:relative;height:440px;overflow:hidden;
+  background:radial-gradient(120% 90% at 20% 0%,#2f3d27 0%,#1a2316 45%,#0f140d 100%)}
+.menubar{position:absolute;inset:0 0 auto;height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;
+  background:rgba(0,0,0,.28);backdrop-filter:blur(20px);font-size:13px;font-weight:500;color:rgba(255,255,255,.92)}
+.menubar .l span{margin-right:18px}.menubar .l span:first-child{font-weight:700}
+.menubar .r span{margin-left:16px;opacity:.9}
+/* the hardware notch (dead pixels) */
+.notch{position:absolute;top:0;left:50%;width:196px;height:34px;translate:-50% 0;background:#000;border-radius:0 0 12px 12px;z-index:3}
+
+/* the island */
+.island{position:absolute;top:0;left:50%;translate:-50% 0;z-index:2;background:#000;color:#fff;
+  width:var(--w);height:var(--h);border-radius:0 0 var(--r) var(--r);
+  transition:width .55s cubic-bezier(.32,1.42,.5,1),height .55s cubic-bezier(.32,1.42,.5,1),border-radius .5s ease;
+  --w:196px;--h:34px;--r:12px;overflow:visible;cursor:default}
+/* concave shoulders where the shape meets the top edge, like the real notch */
+.island::before,.island::after{content:"";position:absolute;top:0;width:14px;height:14px;
+  background:radial-gradient(circle at 0 100%,transparent 13.5px,#000 14px)}
+.island::before{left:-14px;transform:scaleX(-1)}
+.island::after{right:-14px}
+.island::before{background:radial-gradient(circle at 0 100%,transparent 13.5px,#000 14px)}
+.in{position:absolute;inset:0;overflow:hidden;border-radius:inherit}
+
+/* compact row (wings mode: beside the notch; chin mode: under it) */
+.row{position:absolute;left:0;right:0;display:flex;align-items:center;gap:9px;padding:0 14px;height:34px;top:0;transition:opacity .25s}
+.row .sp{flex:1}
+.ring{width:16px;height:16px;flex:none}
+.ring circle{fill:none;stroke-width:2.4;stroke-linecap:round}
+.ring .t{stroke:rgba(255,255,255,.2)}
+.ring .a{stroke:#4c8dff;transition:stroke-dashoffset 1s linear}
+.time{font:600 13px/1 ui-rounded,-apple-system;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.ttl{font-size:12px;font-weight:500;color:rgba(255,255,255,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
+.art{width:18px;height:18px;border-radius:5px;flex:none;background:linear-gradient(135deg,#d9604f,#7a1d1d)}
+.bars{display:flex;align-items:flex-end;gap:2px;height:13px;flex:none}
+.bars i{display:block;width:2.5px;border-radius:2px;background:var(--tint,#fff);height:4px;animation:bar 1s ease-in-out infinite}
+.bars i:nth-child(2){animation-duration:.8s;animation-delay:-.3s}
+.bars i:nth-child(3){animation-duration:1.15s;animation-delay:-.6s}
+.bars i:nth-child(4){animation-duration:.7s;animation-delay:-.1s}
+.paused .bars i{animation-play-state:paused}
+@keyframes bar{0%,100%{height:3px}50%{height:13px}}
+.alert-dot{width:8px;height:8px;border-radius:50%;background:#ff9f0a;flex:none;box-shadow:0 0 0 0 rgba(255,159,10,.6);animation:ping 1.6s ease-out infinite}
+@keyframes ping{to{box-shadow:0 0 0 7px rgba(255,159,10,0)}}
+
+/* expanded */
+.exp{position:absolute;left:0;right:0;top:34px;padding:10px 22px 16px;opacity:0;transition:opacity .2s;pointer-events:none}
+.island.open .exp{opacity:1;transition:opacity .3s .15s;pointer-events:auto}
+.island.open .row{opacity:0}
+.e1{display:flex;align-items:center;gap:14px}
+.bigart{width:52px;height:52px;border-radius:12px;background:linear-gradient(135deg,#d9604f,#7a1d1d);flex:none}
+.e1 .mid{flex:1;min-width:0}
+.e1 .h{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.e1 .s{font-size:12px;color:rgba(255,255,255,.55)}
+.big{font:600 32px/1 ui-rounded,-apple-system;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.prog{height:4px;border-radius:2px;background:rgba(255,255,255,.14);margin:14px 0 12px;overflow:hidden}
+.prog i{display:block;height:100%;background:#4c8dff;border-radius:2px;width:10%;transition:width 1s linear}
+.ctl{display:flex;align-items:center;gap:6px}
+.ctl .sp{flex:1}
+.cb{width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:12px;display:grid;place-items:center;cursor:pointer}
+.cb.g{background:none;width:26px}
+.cb:hover{background:rgba(255,255,255,.2)}
+.song{font-size:11.5px;color:rgba(255,255,255,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
+
+/* outline mode: the notch edge itself is the progress */
+.outline{position:absolute;top:0;left:50%;width:200px;height:38px;translate:-50% 0;z-index:4;pointer-events:none;overflow:visible;opacity:0;transition:opacity .3s}
+.outline.on{opacity:1}
+.outline path{fill:none;stroke-width:2.4;stroke-linecap:round}
+.ol-t{stroke:rgba(255,255,255,.12)}
+.ol-a{stroke:#4c8dff;stroke-dasharray:100;transition:stroke-dashoffset 1s linear,stroke .4s;filter:drop-shadow(0 0 3px rgba(76,141,255,.55))}
+.outline.music .ol-a{animation:breathe 2.4s ease-in-out infinite}
+.outline.alert .ol-a{stroke:#ff9f0a;stroke-dashoffset:0!important;animation:alertp 1.2s ease-in-out infinite;filter:drop-shadow(0 0 5px rgba(255,159,10,.8))}
+.outline.done .ol-a{stroke:#30d158;stroke-dashoffset:0!important;filter:drop-shadow(0 0 5px rgba(48,209,88,.7))}
+@keyframes breathe{50%{filter:drop-shadow(0 0 7px var(--glow,rgba(240,138,116,.9)))}}
+@keyframes alertp{50%{opacity:.35}}
+
+/* controls under the stage */
+.panel{max-width:860px;margin:26px auto;padding:0 24px}
+.panel h1{font-size:17px;font-weight:600;margin-bottom:4px}
+.panel p{color:#a0a39b;margin-bottom:16px;max-width:70ch}
+.seg{display:inline-flex;gap:4px;background:#1c1e1a;border:1px solid #2b2e28;border-radius:10px;padding:3px;margin:0 12px 10px 0}
+.seg button{border:0;background:none;color:#a0a39b;font:inherit;padding:6px 12px;border-radius:7px;cursor:pointer}
+.seg button.on{background:#33372f;color:#fff}
+.lbl{display:block;font-size:12px;color:#7d8078;margin:6px 0 6px}
+</style></head><body>
+<div class="screen" id="screen">
+  <div class="menubar"><div class="l"><span></span><span>Brave</span><span>File</span><span>Edit</span><span>View</span><span>History</span></div>
+    <div class="r"><span>«</span><span>35°</span><span>Wi‑Fi</span><span>Sun 6 Dec 4:12 PM</span></div></div>
+  <div class="notch"></div>
+  <svg id="outline" class="outline" viewBox="0 0 200 38" aria-hidden="true">
+    <path id="olTrack" class="ol-t" pathLength="100" d="M2 0 V24 Q2 36 14 36 H186 Q198 36 198 24 V0"/>
+    <path id="olArc" class="ol-a" pathLength="100" d="M2 0 V24 Q2 36 14 36 H186 Q198 36 198 24 V0"/>
+  </svg>
+  <div class="island" id="island">
+    <div class="in">
+      <div class="row" id="row"></div>
+      <div class="exp" id="exp"></div>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <h1>Notch island — prototype</h1>
+  <p>Hover the island to open it; click to pin it open. Switch between states and the two compact layouts to see how each one moves. Nothing here touches Stack. Tell me which feels right and I'll build exactly that.</p>
+  <span class="lbl">State</span>
+  <div class="seg" id="states"><button data-s="study" class="on">Studying</button><button data-s="studymusic">Studying + music</button><button data-s="music">Music only</button><button data-s="alert">Claude needs you</button><button data-s="done">Session done</button></div>
+  <span class="lbl">Compact layout</span>
+  <div class="seg" id="modes"><button data-m="wings" class="on">Wings (beside the notch)</button><button data-m="chin">Chin (under the notch)</button><button data-m="outline">Outline (the notch edge is the progress)</button></div>
+</div>
+
+<script>
+const NOTCH = 196, isl = document.getElementById("island"), row = document.getElementById("row"), exp = document.getElementById("exp");
+let state = "study", mode = "wings", open = false, pinned = false, left = 54 * 60 + 23;
+const LEN = 3600, TINT = "#f08a74";
+const ring = () => `<svg class="ring" viewBox="0 0 16 16"><circle class="t" cx="8" cy="8" r="6.5"/><circle class="a" id="ra" cx="8" cy="8" r="6.5" transform="rotate(-90 8 8)" style="stroke-dasharray:40.8;stroke-dashoffset:${40.8 * (left / LEN)}"/></svg>`;
+const bars = (tint) => `<span class="bars" style="--tint:${tint || "#fff"}"><i></i><i></i><i></i><i></i></span>`;
+const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+function compact() {
+  const gap = mode === "wings" ? `<span style="flex:0 0 ${NOTCH - 12}px"></span>` : `<span class="sp"></span>`;
+  switch (state) {
+    case "study": return mode === "wings" ? `${ring()}${gap}<span class="time" id="tm">${fmt(left)}</span>`
+                                          : `${ring()}<span class="ttl">Groups &amp; Counting</span><span class="sp"></span><span class="time" id="tm">${fmt(left)}</span>`;
+    case "studymusic": return mode === "wings" ? `${ring()}${gap}<span class="time" id="tm">${fmt(left)}</span>${bars(TINT)}`
+                                               : `${ring()}<span class="ttl">Groups &amp; Counting</span><span class="sp"></span><span class="time" id="tm">${fmt(left)}</span>${bars(TINT)}`;
+    case "music": return mode === "wings" ? `<span class="art"></span>${gap}${bars(TINT)}`
+                                          : `<span class="art"></span><span class="ttl">Teri Jhuki Nazar</span><span class="sp"></span>${bars(TINT)}`;
+    case "alert": return mode === "wings" ? `<span class="alert-dot"></span>${gap}<span class="ttl" style="max-width:60px">Claude</span>`
+                                          : `<span class="alert-dot"></span><span class="ttl" style="max-width:none;color:#fff">Claude needs you · File converter</span>`;
+    case "done": return mode === "wings" ? `<span style="color:#30d158;font-weight:700">✓</span>${gap}<span class="time">60m</span>`
+                                         : `<span style="color:#30d158;font-weight:700">✓</span><span class="ttl" style="max-width:none;color:#fff">60 min on Groups &amp; Counting</span>`;
+  }
+}
+function expanded() {
+  const ctl = (main) => `<div class="ctl"><button class="cb">${main}</button><button class="cb g" title="Open Stack">↗</button><span class="sp"></span>
+      ${state === "studymusic" || state === "music" ? `<span class="song">Teri Jhuki Nazar · Pritam</span><button class="cb g">⏮</button><button class="cb g">⏸</button><button class="cb g">⏭</button>` : ""}</div>`;
+  switch (state) {
+    case "study": case "studymusic":
+      return `<div class="e1"><div class="mid"><div class="h">Groups &amp; Counting</div><div class="s">Next: Logic &amp; Proofs at 17:40</div></div><div class="big" id="bt">${fmt(left)}</div></div>
+        <div class="prog"><i id="pg" style="width:${100 * (1 - left / LEN)}%"></i></div>${ctl("⏸")}`;
+    case "music":
+      return `<div class="e1"><div class="bigart"></div><div class="mid"><div class="h">Teri Jhuki Nazar</div><div class="s">Pritam · Murder 3</div></div>${bars(TINT)}</div>
+        <div class="prog"><i style="width:42%;background:${TINT}"></i></div><div class="ctl"><span class="sp"></span><button class="cb g">⏮</button><button class="cb">⏸</button><button class="cb g">⏭</button><span class="sp"></span></div>`;
+    case "alert":
+      return `<div class="e1"><span class="alert-dot"></span><div class="mid"><div class="h">File converter app needs you</div><div class="s">Claude wants to run the build again — allow it?</div></div></div>
+        <div class="ctl" style="margin-top:14px"><button class="cb" style="width:auto;padding:0 14px;border-radius:99px">Open Claude</button><span class="sp"></span><button class="cb g" title="Dismiss">✕</button></div>`;
+    case "done":
+      return `<div class="e1"><span style="color:#30d158;font-size:22px">✓</span><div class="mid"><div class="h">60 min on Groups &amp; Counting</div><div class="s">3h 10m today · next: Logic &amp; Proofs at 17:40</div></div></div>
+        <div class="ctl" style="margin-top:14px"><button class="cb" style="width:auto;padding:0 14px;border-radius:99px;background:#30d158;color:#000">Start 5-min break</button><span class="sp"></span><button class="cb g">✕</button></div>`;
+  }
+}
+function size() {
+  if (mode === "outline" && !open) return {w: NOTCH, h: 34, r: 12};
+  if (open) return {w: 420, h: state === "alert" || state === "done" ? 140 : 156, r: 28};
+  if (mode === "wings") {
+    const extra = state === "studymusic" ? 34 : 0;
+    return {w: NOTCH + 120 + extra, h: 34, r: 12};
+  }
+  return {w: NOTCH + 70 + (state === "alert" ? 60 : 0) + (state === "done" ? 40 : 0), h: 62, r: 20};
+}
+function render() {
+  const z = size();
+  isl.style.setProperty("--w", z.w + "px"); isl.style.setProperty("--h", z.h + "px"); isl.style.setProperty("--r", z.r + "px");
+  isl.classList.toggle("open", open);
+  row.innerHTML = mode === "outline" ? "" : compact();
+  const ol = document.getElementById("outline"), arc = document.getElementById("olArc");
+  ol.classList.toggle("on", mode === "outline" && !open);
+  ol.classList.toggle("music", state === "music" || state === "studymusic");
+  ol.classList.toggle("alert", state === "alert"); ol.classList.toggle("done", state === "done");
+  arc.style.stroke = state === "music" ? TINT : "";
+  ol.style.setProperty("--glow", state === "music" || state === "studymusic" ? "rgba(240,138,116,.9)" : "rgba(76,141,255,.8)");
+  arc.style.strokeDashoffset = state === "music" ? 58 : 100 * (left / LEN);
+  row.style.top = mode === "chin" && !open ? "30px" : "0";
+  exp.innerHTML = expanded();
+}
+isl.addEventListener("mouseenter", () => { open = true; render(); });
+isl.addEventListener("mouseleave", () => { if (!pinned) { open = false; render(); } });
+isl.addEventListener("click", () => { pinned = !pinned; open = pinned || open; render(); });
+document.getElementById("states").onclick = e => { const b = e.target.closest("button"); if (!b) return; state = b.dataset.s;
+  document.querySelectorAll("#states button").forEach(x => x.classList.toggle("on", x === b));
+  if (state === "alert" || state === "done") { open = true; render(); setTimeout(() => { if (!pinned) { open = false; render(); } }, 3500); } else render(); };
+document.getElementById("modes").onclick = e => { const b = e.target.closest("button"); if (!b) return; mode = b.dataset.m;
+  document.querySelectorAll("#modes button").forEach(x => x.classList.toggle("on", x === b)); render(); };
+setInterval(() => { left = Math.max(0, left - 1);
+  const t = document.getElementById("tm"); if (t) t.textContent = fmt(left);
+  const bt = document.getElementById("bt"); if (bt) bt.textContent = fmt(left);
+  const ra = document.getElementById("ra"); if (ra) ra.style.strokeDashoffset = 40.8 * (left / LEN);
+  const oa = document.getElementById("olArc"); if (oa && state !== "music" && state !== "alert" && state !== "done") oa.style.strokeDashoffset = 100 * (left / LEN);
+  const pg = document.getElementById("pg"); if (pg) pg.style.width = 100 * (1 - left / LEN) + "%"; }, 1000);
+render();
+</script>
+</body></html>

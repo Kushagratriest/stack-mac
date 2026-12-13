@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Timer directions</title>
+<style>
+:root{--bg:#161618;--card:#1f1f22;--line:#2c2c30;--text:#f2f2f4;--muted:#9a9aa2;--faint:#5e5e66;--accent:#3b82f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,system-ui,sans-serif;padding:40px 48px 60px}
+h1{font-size:20px;font-weight:600;margin:0 0 4px}
+.lead{color:var(--muted);margin:0 0 34px;max-width:68ch}
+.dir{margin-bottom:44px}
+.dh{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}
+.dh b{font-size:15px}
+.dh span{color:var(--muted);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 28px;max-width:980px}
+.btn{height:30px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:none;color:var(--text);font:inherit;font-size:13px}
+.btn.p{background:var(--accent);border-color:transparent;color:#fff}
+.lbl{color:var(--muted);font-size:12.5px}
+.why{color:var(--muted);font-size:13px;margin-top:10px;max-width:72ch}
+
+/* A — type only */
+.a{display:grid;grid-template-columns:1fr auto;gap:8px 40px;align-items:end}
+.a .t{font:200 112px/0.9 -apple-system,"SF Pro Display",system-ui;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.a .u{font-size:17px;font-weight:600;margin-bottom:14px}
+.a .bar{grid-column:1/-1;height:2px;background:var(--line);margin-top:18px;position:relative}
+.a .bar i{position:absolute;inset:0 auto 0 0;width:72%;background:var(--text)}
+.a .side{text-align:right;padding-bottom:10px}
+.a .side .ex{font-size:15px;font-weight:600}
+.a .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+
+/* B — minute ruler */
+.b .top{display:flex;align-items:baseline;gap:18px}
+.b .t{font:600 56px/1 ui-rounded,-apple-system,system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.b .u{font-size:16px;font-weight:600}
+.b .grow{flex:1}
+.ruler{display:flex;align-items:flex-end;gap:5px;height:44px;margin:22px 0 8px}
+.ruler i{flex:1;height:18px;border-radius:2px;background:var(--text)}
+.ruler i.gone{background:var(--line)}
+.ruler i.five{height:28px}
+.ruler i.now{height:44px;background:var(--accent);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+.scale{display:flex;justify-content:space-between;color:var(--faint);font-size:11px;font-variant-numeric:tabular-nums}
+
+/* C — day timeline */
+.c .row{display:flex;align-items:baseline;gap:14px}
+.c .t{font:600 40px/1 ui-rounded,-apple-system,system-ui;font-variant-numeric:tabular-nums}
+.c .u{font-size:16px;font-weight:600}
+.tl{position:relative;display:flex;gap:3px;height:56px;margin:22px 0 8px}
+.tl div{border-radius:8px;background:#2a2a2f;font-size:11.5px;color:var(--muted);padding:7px 9px;overflow:hidden;white-space:nowrap}
+.tl div.done{background:#26324a;color:#8fb2f5}
+.tl div.now{background:var(--accent);color:#fff;position:relative}
+.tl div.now::after{content:"";position:absolute;top:0;bottom:0;left:38%;width:2px;background:#fff;opacity:.9}
+.tl div.gap{background:transparent}
+.tl div b{display:block;color:inherit;font-weight:600}
+.hrs{display:flex;justify-content:space-between;color:var(--faint);font-size:11px}
+@media (prefers-reduced-motion:reduce){.ruler i.now{animation:none}}
+</style></head><body>
+<h1>Three directions for the Study timer</h1>
+<p class="lead">Same data in each: Groups &amp; Counting, 16:47 left of a 60-minute session, exam Tue 8 Dec at 9:00. Pick one, or mix parts of them, and I'll build only that.</p>
+
+<section class="dir">
+  <div class="dh"><b>A · Just the numbers</b><span>no ring, no dots; the time is the design</span></div>
+  <div class="card a">
+    <div><div class="u">Groups &amp; Counting</div><div class="t">16:47</div></div>
+    <div class="side"><div class="lbl">Exam</div><div class="ex">1 day 17 h</div><div class="lbl">Tue 8 Dec, 9:00 · 0 of 5 units</div>
+      <div class="acts"><button class="btn">Done</button><button class="btn p">Pause</button></div></div>
+    <div class="bar"><i></i></div>
+  </div>
+  <p class="why">Calm, like a well-typeset wall clock. Readable from across the desk while you write in your notebook. One thin line shows how much of the session is left.</p>
+</section>
+
+<section class="dir">
+  <div class="dh"><b>B · Minute ruler</b><span>one tick per minute, like a kitchen timer</span></div>
+  <div class="card b">
+    <div class="top"><span class="t">16:47</span><span class="u">Groups &amp; Counting</span><span class="grow"></span>
+      <span class="lbl">Exam in 1 d 17 h</span><button class="btn p">Pause</button></div>
+    <div class="ruler" id="ruler"></div>
+    <div class="scale"><span>0</span><span>15</span><span>30</span><span>45</span><span>60 min</span></div>
+  </div>
+  <p class="why">You can count the minutes left at a glance without reading the numbers. It feels physical, with nothing circular or generic about it.</p>
+</section>
+
+<section class="dir">
+  <div class="dh"><b>C · Today's timeline</b><span>the timer lives inside your plan</span></div>
+  <div class="card c">
+    <div class="row"><span class="t">16:47</span><span class="u">Groups &amp; Counting</span><span class="lbl">· then Logic &amp; Proofs at 17:40</span><span style="flex:1"></span><button class="btn p">Pause</button></div>
+    <div class="tl">
+      <div class="done" style="flex:90"><b>Groups</b>15:55</div><div class="gap" style="flex:15"></div>
+      <div class="now" style="flex:90"><b>Groups</b>17:40</div><div class="gap" style="flex:15"></div>
+      <div style="flex:90"><b>Groups</b>19:25</div><div class="gap" style="flex:15"></div>
+      <div style="flex:90"><b>Logic</b>21:10</div><div class="gap" style="flex:15"></div>
+      <div style="flex:55"><b>Logic</b>22:55</div>
+    </div>
+    <div class="hrs"><span>16:00</span><span>18:00</span><span>20:00</span><span>22:00</span><span>24:00</span></div>
+  </div>
+  <p class="why">Shows the session and the rest of today in one strip, so you always know what's next and whether you're on schedule. The plan list below could then shrink.</p>
+</section>
+<script>
+const r = document.getElementById("ruler");
+for (let i = 0; i < 60; i++) { const t = document.createElement("i"); if (i < 43) t.className = "gone"; if (i === 43) t.className = "now"; else if (i % 5 === 0) t.classList.add("five"); r.appendChild(t); }
+</script>
+</body></html>

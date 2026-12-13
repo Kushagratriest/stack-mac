@@ -1,0 +1,114 @@
+# Downloads sorter settings — edit freely, changes apply on the next run.
+# Check a change without moving anything:
+#   python3 ~/.local/bin/downloads_sorter.py --dry-run
+#   python3 ~/.local/bin/downloads_sorter.py --explain "Some File.pdf"
+
+[general]
+downloads = "~/Downloads"
+
+# The sorter never deletes or trashes anything by itself. Same-name files
+# are always kept ("name (1).ext"). These settings only control what it
+# SUGGESTS in the Downloads Sorter app; you tick what goes to the Trash.
+# (Toggles you change in the app are saved in settings.json and win over
+# this file.)
+[cleanup]
+enabled = true
+ask = true                     # at most once a day: "N files could be cleaned up — Review?"
+identical_copies = true        # suggest byte-for-byte identical files (never by name)
+installer_days = 14            # suggest .dmg/.pkg/.iso untouched this many days
+extracted_archive_days = 7     # suggest zips whose folder is already unpacked
+
+# ---------------------------------------------------------------------------
+# College: new documents are matched against the files you already keep in
+# ~/Clg/<subject>. The more you file there, the better it gets. A file only
+# moves when the match is clear; otherwise it is sorted by type as usual.
+# ---------------------------------------------------------------------------
+[college]
+enabled = true
+root = "~/Clg"
+extensions = ["pdf", "doc", "docx", "ppt", "pptx", "key", "pages", "txt", "xlsx", "xls"]
+min_score = 1.5
+min_margin = 1.0
+
+# Extra hints per subject folder (match the start of a word, case-insensitive)
+[college.keywords]
+"XCS : VERBAL" = ["antonym", "synonym", "idiom", "preposition", "article",
+                  "root word", "foreign phrase", "modifier", "verbal", "pdcc"]
+"crypto"       = ["crypto", "totient", "modulo arithmetic"]
+"Maths"        = ["discrete", "combinatoric", "recurrence", "tma"]
+"Logic"        = ["logic design", "flip flop", "flipflop", "shift register"]
+"ds"           = ["dsa", "data structure"]
+"OOPS"         = ["oops", "c++", "cpp"]
+
+# ---------------------------------------------------------------------------
+# Filename patterns (regular expressions) -> folder inside Downloads
+# ---------------------------------------------------------------------------
+[[name_rules]]
+pattern = '^(WhatsApp (Image|Video|Audio)|(IMG|VID|AUD|PTT|DOC)-\d{8}-WA\d+)'
+to = "Media/WhatsApp"
+
+[[name_rules]]
+pattern = '^(Screenshot|Screen Shot|Screen Recording|CleanShot)'
+to = "Media/Screenshots"
+
+# ---------------------------------------------------------------------------
+# Download source: the website macOS recorded the file came from.
+# Used when nothing above matched. "to" is inside Downloads unless it starts
+# with ~ or /.
+# ---------------------------------------------------------------------------
+[[domain_rules]]
+domain = "geu.ac.in"
+to = "College"
+
+# ---------------------------------------------------------------------------
+# Projects: a filename keyword (whole word) sends the file into the project.
+# Routes are checked top to bottom; the first match wins. If no route
+# matches and there is no "default", the file is sorted normally.
+# ---------------------------------------------------------------------------
+[[projects]]
+name = "OffPay"
+root = "~/OffPay"
+keywords = ["offpay", "off-pay", "off_pay"]
+
+  [[projects.routes]]
+  ext = ["png", "jpg", "jpeg", "svg", "fig", "sketch", "webp", "ai", "psd"]
+  keywords = ["logo", "asset", "icon", "badge", "brand"]
+  to = "design/assets"
+
+  [[projects.routes]]
+  ext = ["png", "jpg", "jpeg", "svg", "fig", "sketch", "webp", "ai", "psd"]
+  to = "design/mockups"
+
+  [[projects.routes]]
+  ext = ["pptx", "ppt", "key"]
+  to = "business/pitch"
+
+  [[projects.routes]]
+  keywords = ["pitch", "deck", "presentation"]
+  to = "business/pitch"
+
+  [[projects.routes]]
+  ext = ["pdf", "doc", "docx", "txt", "md"]
+  to = "docs"
+
+  [[projects.routes]]
+  ext = ["apk", "aab", "ipa"]
+  to = "releases"
+
+[[projects]]
+name = "CBT"
+root = "~/Documents/CBT"
+keywords = ["cbt", "secure_cbt"]
+default = "."
+
+[[projects]]
+name = "ResqNet"
+root = "~/Documents/resqnet/active"
+keywords = ["resqnet", "resq"]
+default = "."
+
+[[projects]]
+name = "PCS307 Term Work"
+root = "~/Clg/OOPS/PCS307_TermWork"
+keywords = ["pcs307", "pcs-307", "termwork", "term_work"]
+default = "."

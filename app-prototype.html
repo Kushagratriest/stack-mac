@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Stack — island prototype</title>
+<style>
+:root{
+  --isl:#060606; --edge:rgba(255,255,255,.07); --hi:rgba(255,255,255,.05);
+  --text:#f5f5f7; --muted:rgba(245,245,247,.56); --faint:rgba(245,245,247,.32); --line:rgba(255,255,255,.08);
+  --blue:#0a84ff; --green:#30d158; --orange:#ff9f0a; --song:#f08a74;
+  --spring:cubic-bezier(.3,1.35,.5,1); --ease:cubic-bezier(.4,0,.2,1);
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:13.5px/1.45 -apple-system,"SF Pro Text",system-ui,sans-serif;color:var(--text);background:#0b0f0a;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.num{font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui;font-variant-numeric:tabular-nums}
+
+/* the window: Liquid Glass over the wallpaper (approximated) */
+.win{position:fixed;inset:14px;border-radius:22px;overflow:hidden;
+  background:
+    radial-gradient(60% 50% at 18% 12%,rgba(86,120,62,.55),transparent 70%),
+    radial-gradient(50% 60% at 82% 88%,rgba(52,82,40,.5),transparent 70%),
+    radial-gradient(40% 40% at 70% 20%,rgba(120,140,80,.25),transparent 70%),#121a10;
+  box-shadow:0 30px 80px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.08)}
+.win::after{content:"";position:absolute;inset:0;backdrop-filter:blur(40px);background:rgba(10,12,9,.35);pointer-events:none}
+.shell{position:relative;z-index:1;display:grid;grid-template-columns:224px 1fr;height:100%}
+
+/* islands */
+.island{background:var(--isl);border-radius:22px;box-shadow:inset 0 0 0 1px var(--edge),inset 0 1px 0 var(--hi),0 10px 30px rgba(0,0,0,.25);position:relative}
+
+/* sidebar island */
+.side{margin:12px 0 12px 12px;padding:14px 10px;display:flex;flex-direction:column;gap:2px}
+.brand{display:flex;align-items:center;gap:9px;padding:4px 10px 14px}
+.brand b{font-size:15px;font-weight:650;letter-spacing:-.01em}
+.lights{display:flex;gap:6px;padding:2px 10px 14px}.lights i{width:11px;height:11px;border-radius:50%;background:#3a3a3c}
+.nav{position:relative;display:flex;flex-direction:column;gap:2px}
+.pill{position:absolute;left:0;right:0;height:34px;border-radius:10px;background:rgba(255,255,255,.09);transition:transform .45s var(--spring)}
+.nav a{position:relative;display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:500;cursor:pointer;transition:color .2s}
+.nav a.on,.nav a:hover{color:var(--text)}
+.nav a svg{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.nav a .badge{margin-left:auto;font-size:11.5px;color:var(--faint)}
+.nav a .live{margin-left:auto;width:7px;height:7px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 0 rgba(10,132,255,.6);animation:ping 1.8s infinite}
+.navh{font-size:11.5px;color:var(--faint);padding:14px 10px 4px}
+.side .grow{flex:1}
+@keyframes ping{to{box-shadow:0 0 0 6px rgba(10,132,255,0)}}
+
+/* main */
+.main{position:relative;overflow:auto;padding:26px 30px 40px}
+.page{display:none;max-width:1060px;margin:0 auto}
+.page.on{display:block;animation:pageIn .5s var(--spring)}
+@keyframes pageIn{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:none}}
+.ph{display:flex;align-items:baseline;gap:12px;margin:0 4px 18px}
+.ph h1{font-size:28px;font-weight:700;letter-spacing:-.02em}
+.ph .sub{color:var(--muted)}
+.ph .sp{flex:1}
+.btn{white-space:nowrap;flex:none;height:32px;padding:0 15px;border-radius:99px;background:rgba(255,255,255,.1);font-weight:550;transition:background .15s,transform .2s var(--spring)}
+.btn:hover{background:rgba(255,255,255,.16)}
+.btn:active{transform:scale(.96)}
+.btn.w{background:#fff;color:#000}
+.btn.w:hover{background:#e8e8ea}
+.ib{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--muted)}
+.ib:hover{background:rgba(255,255,255,.1);color:var(--text)}
+
+/* in-app chin toast: drops from the window's top edge, with shoulders */
+.chin{position:absolute;top:0;left:50%;z-index:20;translate:-50% -110%;transition:translate .5s var(--spring);background:#000;color:#fff;
+  height:40px;padding:0 18px;display:flex;align-items:center;gap:10px;border-radius:0 0 18px 18px;font-weight:550;font-size:13px;white-space:nowrap}
+.chin.on{translate:-50% 0}
+.chin::before,.chin::after{content:"";position:absolute;top:0;width:14px;height:14px;background:radial-gradient(circle at 0 100%,transparent 13.5px,#000 14px)}
+.chin::before{left:-14px;transform:scaleX(-1)}.chin::after{right:-14px}
+.chin button{color:var(--blue);font-weight:600}
+
+/* ===== Study ===== */
+.hero{display:flex;align-items:center;gap:44px;padding:30px 34px;overflow:hidden;min-height:196px}
+.hero svg.edge{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.hero .edge rect{fill:none;stroke-width:2.5;stroke-linecap:round}
+.hero .edge .t{stroke:rgba(255,255,255,.06)}
+.hero .edge .a{stroke:var(--tint);filter:drop-shadow(0 0 5px var(--tint));stroke-dasharray:100;transition:stroke-dashoffset 1s linear,stroke 1.2s}
+.hero{--tint:var(--blue)}
+.hero.music{--tint:var(--song)}
+.hero .clock{font-size:96px;font-weight:500;letter-spacing:-.04em;line-height:.95}
+.hero .lbl{color:var(--muted);font-size:13px;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+.hero .lbl i{width:7px;height:7px;border-radius:50%;background:var(--tint);box-shadow:0 0 8px var(--tint)}
+.hero .r{flex:1;min-width:0}
+.hero .ttl{font-size:24px;font-weight:650;letter-spacing:-.015em}
+.hero .next{color:var(--muted);margin-top:2px}
+.hero .ctl{display:flex;align-items:center;gap:8px;margin:16px 0 14px}
+.hero .meta{color:var(--faint);font-size:12.5px}
+.hero .song{display:flex;align-items:center;gap:10px;margin-top:2px}
+.hero .art{width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#d9604f,#6d1b1b)}
+.bars{display:inline-flex;align-items:flex-end;gap:2px;height:12px}
+.bars i{width:2.5px;border-radius:2px;background:var(--song);animation:bar 1s ease-in-out infinite}
+.bars i:nth-child(2){animation-duration:.8s;animation-delay:-.3s}.bars i:nth-child(3){animation-duration:1.15s;animation-delay:-.6s}.bars i:nth-child(4){animation-duration:.7s}
+@keyframes bar{0%,100%{height:3px}50%{height:12px}}
+.paused .bars i{animation-play-state:paused}
+
+.grid2{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;margin-top:14px}
+.card{padding:18px 18px 10px}
+.ch{display:flex;align-items:baseline;gap:10px;padding:0 6px 10px}
+.ch h2{font-size:15px;font-weight:650}
+.ch .sub{color:var(--faint);font-size:12.5px}
+.ch .sp{flex:1}
+
+/* units: expand in place */
+.unit{border-radius:14px;transition:background .2s}
+.unit:hover{background:rgba(255,255,255,.035)}
+.uh{display:flex;align-items:center;gap:12px;padding:11px 8px;cursor:pointer}
+.ck{width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1.6px rgba(255,255,255,.3);flex:none;display:grid;place-items:center;transition:background .25s,box-shadow .25s}
+.ck.on{background:var(--green);box-shadow:none}
+.ck.on::after{content:"";width:9px;height:5px;border:2px solid #000;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.uh .t{flex:1;min-width:0}
+.uh .t b{display:block;font-weight:600;font-size:14px}
+.uh .t span{color:var(--faint);font-size:12px}
+.heat{display:flex;gap:3px}
+.heat i{width:6px;height:16px;border-radius:2px;background:rgba(255,255,255,.08)}
+.heat i.on{background:var(--blue)}
+.chev{color:var(--faint);transition:transform .35s var(--spring)}
+.unit.open .chev{transform:rotate(90deg)}
+.ub{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s var(--spring)}
+.unit.open .ub{grid-template-rows:1fr}
+.ub>div{overflow:hidden}
+.topics{padding:0 8px 12px 40px}
+.tp{display:flex;align-items:center;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
+.tp .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip{display:flex;gap:3px;align-items:flex-end}
+.strip i{width:6px;height:9px;border-radius:2px;background:rgba(255,255,255,.1)}
+.strip i.e{height:13px}
+.strip i.on{background:var(--blue)}
+.tp .c{width:28px;text-align:right;color:var(--muted);font-size:12px}
+.never{color:var(--faint);font-size:12px;padding:8px 0 2px}
+.uacts{display:flex;gap:8px;padding:6px 0 2px}
+
+/* plan */
+.chips{display:flex;gap:6px;padding:0 6px 10px}
+.chip{height:28px;padding:0 13px;border-radius:99px;background:rgba(255,255,255,.06);color:var(--muted);font-weight:550;transition:background .2s,color .2s}
+.chip.on{background:#fff;color:#000}
+.slide{overflow:hidden}
+.track{display:flex;transition:transform .5s var(--spring)}
+.day{flex:0 0 100%}
+.blk{display:flex;align-items:center;gap:14px;padding:11px 8px;border-radius:12px;position:relative}
+.blk .tm{width:108px;color:var(--muted);font-size:12.5px}
+.blk.now{background:rgba(10,132,255,.1)}
+.blk.now .tm{color:var(--blue);font-weight:600}
+.blk.now::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--blue)}
+.blk.past{opacity:.38}
+
+/* ===== To-do ===== */
+.add{display:flex;align-items:center;gap:12px;padding:14px 18px}
+.add input{flex:1;background:none;border:0;outline:0;color:var(--text);font:inherit;font-size:15px}
+.add input::placeholder{color:var(--faint)}
+.parse{display:flex;gap:6px;min-height:0}
+.tag{height:24px;padding:0 10px;border-radius:99px;background:rgba(10,132,255,.16);color:#7cb8ff;font-size:12px;font-weight:600;display:flex;align-items:center;animation:pop .35s var(--spring)}
+.tag.p{background:rgba(48,209,88,.14);color:#6fe08f}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.sec{margin-top:14px;padding:16px 14px 8px}
+.task{display:grid;grid-template-rows:1fr;transition:grid-template-rows .45s var(--ease),opacity .3s}
+.task>div{overflow:hidden}
+.task.gone{grid-template-rows:0fr;opacity:0}
+.tr{display:flex;align-items:center;gap:12px;padding:11px 8px;border-radius:12px}
+.tr:hover{background:rgba(255,255,255,.035)}
+.tr .tt{flex:1;min-width:0}
+.tr .tt b{font-weight:550;display:block}
+.tr .tt span{color:var(--faint);font-size:12px}
+.task.done .tt b{color:var(--faint);text-decoration:line-through}
+.pj{font-size:11.5px;color:var(--muted);padding:2px 8px;border-radius:6px;background:rgba(255,255,255,.06)}
+.empty{color:var(--faint);padding:10px 8px 14px}
+
+/* ===== Claude ===== */
+.agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.ag{padding:18px 20px 16px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.ag svg.edge{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.ag .edge rect{fill:none;stroke-width:2;stroke:transparent}
+.ag.working .edge rect{stroke:var(--blue);stroke-dasharray:18 82;animation:run 2.4s linear infinite;filter:drop-shadow(0 0 4px var(--blue))}
+.ag.needs .edge rect{stroke:var(--orange);animation:alertp 1.2s ease-in-out infinite;filter:drop-shadow(0 0 5px var(--orange))}
+@keyframes run{to{stroke-dashoffset:-100}}
+@keyframes alertp{50%{opacity:.3}}
+.st{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600}
+.st i{width:7px;height:7px;border-radius:50%}
+.working .st{color:#64a8ff}.working .st i{background:var(--blue)}
+.needs .st{color:var(--orange)}.needs .st i{background:var(--orange)}
+.waiting .st{color:var(--muted)}.waiting .st i{background:var(--green)}
+.ag h3{font-size:16px;font-weight:650;letter-spacing:-.01em}
+.ag p{color:var(--muted);font-size:13px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ag .ft{display:flex;align-items:center;gap:8px;margin-top:6px;color:var(--faint);font-size:12px}
+.ag .ft .sp{flex:1}
+
+.note{max-width:1060px;margin:26px auto 0;color:var(--faint);font-size:12px;padding:0 4px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div class="win"><div class="shell">
+
+  <aside class="side island">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <nav class="nav" id="nav">
+      <span class="pill" id="pill"></span>
+      <a data-p="study" class="on"><svg viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10v16H5.5A1.5 1.5 0 0 1 4 18.5zM10 4h8.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H10"/></svg>Study<span class="badge num">1d 16h</span></a>
+      <a data-p="todo"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg>To-do<span class="badge num" id="todoN">4</span></a>
+      <a data-p="claude"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></svg>Claude<span class="live"></span></a>
+      <div class="navh">Sorter</div>
+      <a data-p="x"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h6"/></svg>Organizer</a>
+      <a data-p="x"><svg viewBox="0 0 24 24"><path d="M4 13l4 4L20 5"/></svg>Needs your OK</a>
+      <a data-p="x"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Activity</a>
+    </nav>
+    <div class="grow"></div>
+    <div class="nav"><a data-p="x"><svg viewBox="0 0 24 24"><path d="M4 8h10M18 8h2M4 16h4M12 16h8"/><circle cx="16" cy="8" r="2"/><circle cx="10" cy="16" r="2"/></svg>Settings</a></div>
+  </aside>
+
+  <main class="main" id="main">
+    <div class="chin" id="chin"></div>
+
+    <!-- STUDY -->
+    <section class="page on" id="p-study">
+      <div class="ph"><h1>Study</h1><span class="sub">Discrete Structures · Tue 8 Dec, 9:00</span><span class="sp"></span><button class="btn">Add to Calendar</button></div>
+      <div class="island hero music" id="hero">
+        <svg class="edge" preserveAspectRatio="none"><rect class="t" x="1" y="1" rx="21" pathLength="100" width="calc(100% - 2px)" height="calc(100% - 2px)"/><rect class="a" id="heroArc" x="1" y="1" rx="21" pathLength="100" width="calc(100% - 2px)" height="calc(100% - 2px)"/></svg>
+        <div><div class="lbl"><i></i><span id="heroLbl">Focusing</span></div><div class="clock num" id="clock">45:27</div></div>
+        <div class="r">
+          <div class="ttl">Groups &amp; Counting</div>
+          <div class="next">Then Logic &amp; Proofs at 21:10</div>
+          <div class="ctl"><button class="btn w" id="tgl">Pause</button><button class="ib" title="Focus mode">⤢</button><button class="ib" title="More">⋯</button></div>
+          <div class="song" id="songRow"><span class="art"></span><span>Teri Jhuki Nazar · <span style="color:var(--muted)">Pritam</span></span><span class="bars"><i></i><i></i><i></i><i></i></span></div>
+          <div class="meta" style="margin-top:12px">3h today · 2-day streak · Exam in 1d 16h · 0 of 5 units</div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="island card"><div class="ch"><h2>Units</h2><span class="sub">tap one to see what past papers ask</span></div><div id="units"></div></div>
+        <div class="island card"><div class="ch"><h2>Plan</h2><span class="sp"></span><span class="sub">Auto</span></div>
+          <div class="chips" id="chips"><button class="chip on" data-d="0">Today</button><button class="chip" data-d="1">Tomorrow</button></div>
+          <div class="slide"><div class="track" id="track">
+            <div class="day">
+              <div class="blk past"><span class="tm num">15:55–17:25</span>Groups &amp; Counting</div>
+              <div class="blk now"><span class="tm num">17:40–19:10</span>Groups &amp; Counting</div>
+              <div class="blk"><span class="tm num">19:25–20:55</span>Groups &amp; Counting</div>
+              <div class="blk"><span class="tm num">21:10–22:40</span>Logic &amp; Proofs</div>
+              <div class="blk"><span class="tm num">22:55–23:45</span>Logic &amp; Proofs</div>
+            </div>
+            <div class="day">
+              <div class="blk"><span class="tm num">9:00–10:30</span>Logic &amp; Proofs</div>
+              <div class="blk"><span class="tm num">10:45–12:15</span>Relations &amp; Functions</div>
+              <div class="blk"><span class="tm num">13:15–14:45</span>Relations &amp; Functions</div>
+              <div class="blk"><span class="tm num">15:00–16:30</span>Graphs &amp; Trees</div>
+              <div class="blk"><span class="tm num">18:30–20:00</span>Probability</div>
+            </div>
+          </div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TO-DO -->
+    <section class="page" id="p-todo">
+      <div class="ph"><h1>To-do</h1><span class="sub" id="todoSub">4 left</span></div>
+      <div class="island add"><span style="color:var(--faint);font-size:20px;line-height:1">+</span>
+        <input id="addIn" placeholder="Add a task — try “OffPay pitch deck tomorrow 6pm”" autocomplete="off">
+        <div class="parse" id="parse"></div></div>
+      <div class="island sec"><div class="ch"><h2>For the exam</h2><span class="sub">from what past papers ask</span></div><div id="tasks"></div></div>
+      <div class="island sec"><div class="ch"><h2>Found on your Mac</h2><span class="sub">tasks Stack spotted in your files</span></div>
+        <div class="empty">Nothing new right now. Stack checks your OffPay docs and college folders.</div></div>
+    </section>
+
+    <!-- CLAUDE -->
+    <section class="page" id="p-claude">
+      <div class="ph"><h1>Claude</h1><span class="sub" id="agSub"></span></div>
+      <div class="agrid" id="agrid"></div>
+    </section>
+
+    <p class="note">Prototype with your real units, past-paper counts, tasks and Claude sessions. The wallpaper behind the glass is approximated. Try: switch pages, open a unit, slide the plan, tick a task, type a task, click a Claude card.</p>
+  </main>
+</div></div>
+
+<script>
+const U = [
+  {t:"Groups & Counting", s:"1½× time · 180 min studied", q:14, p:5, tp:[["Recurrence relations & generating functions",4],["Groups & subgroups",4],["Permutations & combinations",3]], nv:["Cosets & Lagrange's theorem","Cyclic & permutation groups","Homomorphism & isomorphism","Pigeonhole & inclusion–exclusion"]},
+  {t:"Logic & Proofs", s:"1½× time", q:16, p:6, tp:[["Rules of inference & arguments",6],["Proofs & induction",2],["Implication, converse, contrapositive",2],["Truth tables, tautology & equivalence",2]], nv:["Normal forms (CNF/DNF)","Quantifiers & predicates"]},
+  {t:"Relations & Functions", s:"", q:22, p:7, tp:[["Posets, Hasse diagrams & lattices",7],["Functions: one-one, onto, inverse",4],["Properties of relations",4],["Equivalence relations & partitions",4]], nv:["Sets & set operations","Closures & Warshall","Boolean algebra"]},
+  {t:"Graphs & Trees", s:"", q:7, p:4, tp:[["Graph basics, degree & types",4],["Shortest path & spanning trees",1]], nv:["Graph representation & isomorphism","Euler & Hamilton paths, connectivity","Trees & traversals"]},
+  {t:"Probability", s:"", q:12, p:5, tp:[["Basic & conditional probability, Bayes",4],["Random variables, PMF/PDF/CDF",3],["Expectation, mean & variance",1],["Poisson distribution",1]], nv:["Binomial distribution","Normal, uniform & exponential"]},
+];
+const END = [1,3,4,6]; // which of the 7 papers are end-sems (taller squares)
+const strip = (c, seed) => Array.from({length:7}, (_, i) => `<i class="${END.includes(i) ? "e" : ""} ${((i * 3 + seed) % 7) < c ? "on" : ""}"></i>`).join("");
+const $ = s => document.querySelector(s);
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+$("#units").innerHTML = U.map((u, k) => `<div class="unit" data-u="${k}">
+  <div class="uh"><span class="ck" data-ck></span><span class="t"><b>${esc(u.t)}</b><span>${u.s || `${u.q} questions in ${u.p} of 7 papers`}</span></span>
+    <span class="heat">${Array.from({length:7}, (_, i) => `<i class="${i < u.p ? "on" : ""}" style="opacity:${i < u.p ? .35 + .65 * (i + 1) / 7 : 1}"></i>`).join("")}</span><span class="chev">›</span></div>
+  <div class="ub"><div><div class="topics">${u.tp.map(([n, c], j) => `<div class="tp"><span class="n">${esc(n)}</span><span class="strip">${strip(c, j + k)}</span><span class="c num">${c}/7</span></div>`).join("")}
+    <div class="never">Not in any paper: ${u.nv.map(esc).join(", ")}</div>
+    <div class="uacts"><button class="btn w" style="height:28px">Focus on this</button><button class="btn" style="height:28px">Add top topics to To-do</button></div></div></div></div>
+</div>`).join("");
+$("#units").addEventListener("click", e => {
+  const ck = e.target.closest("[data-ck]");
+  if (ck) { ck.classList.toggle("on"); if (ck.classList.contains("on")) chin(`✓ ${ck.closest(".unit").querySelector("b").textContent} done · 4 to go`); return; }
+  const u = e.target.closest(".uh"); if (u) u.parentElement.classList.toggle("open");
+});
+
+// plan slider
+$("#chips").onclick = e => { const c = e.target.closest(".chip"); if (!c) return;
+  document.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === c));
+  $("#track").style.transform = `translateX(-${c.dataset.d * 100}%)`; };
+
+// nav with a sliding pill
+const pill = $("#pill");
+function go(p, a) {
+  if (p === "x") { chin("Not in this prototype — Study, To-do and Claude are"); return; }
+  document.querySelectorAll("#nav a").forEach(x => x.classList.toggle("on", x === a));
+  pill.style.transform = `translateY(${a.offsetTop}px)`;
+  document.querySelectorAll(".page").forEach(x => x.classList.toggle("on", x.id === "p-" + p));
+}
+document.querySelectorAll(".nav a").forEach(a => a.onclick = () => go(a.dataset.p, a));
+pill.style.transform = `translateY(${$("#nav a.on").offsetTop}px)`;
+
+// chin toast
+let chinT;
+function chin(html, action) {
+  const c = $("#chin"); c.innerHTML = html + (action ? ` <button>${action}</button>` : ""); c.classList.add("on");
+  clearTimeout(chinT); chinT = setTimeout(() => c.classList.remove("on"), 2800);
+}
+
+// timer + edge progress (same idea as the notch outline)
+let left = 45 * 60 + 27, running = true; const LEN = 3600;
+function paint() { $("#clock").textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  $("#heroArc").style.strokeDashoffset = 100 * (left / LEN); }
+setInterval(() => { if (running && left > 0) { left--; paint(); } }, 1000); paint();
+$("#tgl").onclick = () => { running = !running; $("#tgl").textContent = running ? "Pause" : "Resume";
+  $("#heroLbl").textContent = running ? "Focusing" : "Paused"; $("#hero").classList.toggle("paused", !running); };
+
+// tasks
+const T = [["Practise Basic & conditional probability, Bayes","in 4/7 papers · Probability"],["Practise Random variables, PMF/PDF/CDF","in 3/7 papers · Probability"],["Practise Expectation, mean & variance","in 1/7 papers · Probability"],["Practise Poisson distribution","in 1/7 papers · Probability"]];
+let leftN = T.length;
+$("#tasks").innerHTML = T.map(([t, s]) => `<div class="task"><div><div class="tr"><span class="ck" data-tk></span><span class="tt"><b>${esc(t)}</b><span>${esc(s)}</span></span><span class="pj">College</span></div></div></div>`).join("");
+$("#tasks").addEventListener("click", e => { const ck = e.target.closest("[data-tk]"); if (!ck || ck.classList.contains("on")) return;
+  ck.classList.add("on"); const row = ck.closest(".task"); row.classList.add("done"); leftN--;
+  $("#todoN").textContent = leftN; $("#todoSub").textContent = `${leftN} left`;
+  setTimeout(() => row.classList.add("gone"), 650);
+  chin(`Done · ${leftN} left`, "Undo"); });
+// natural-language add
+$("#addIn").addEventListener("input", e => { const v = e.target.value.toLowerCase(), tags = [];
+  const d = v.match(/\b(today|tonight|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/); if (d) tags.push(`<span class="tag">${d[1][0].toUpperCase() + d[1].slice(1)}${(v.match(/\b(\d{1,2})(:\d{2})?\s?(am|pm)\b/) || [""])[0] ? " " + v.match(/\b(\d{1,2})(:\d{2})?\s?(am|pm)\b/)[0] : ""}</span>`);
+  const p = v.match(/\b(offpay|college|maths)\b/); if (p) tags.push(`<span class="tag p">${p[1] === "offpay" ? "OffPay" : p[1][0].toUpperCase() + p[1].slice(1)}</span>`);
+  $("#parse").innerHTML = tags.join(""); });
+$("#addIn").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.value.trim()) { chin("Added to To-do"); e.target.value = ""; $("#parse").innerHTML = ""; } });
+
+// Claude sessions (your real ones)
+const A = [
+  {t:"Delete option on click (fork)", st:"working", said:"Built and installed. Quit Stack (⌘Q) and reopen it. Everyday: the outline — a thin glowing line traces the notch and fills up as the session goes.", m:27, ago:"just now"},
+  {t:"Delete option on click", st:"needs", said:"The fork changed the notch island's look again. Only the native app changed this time; the page and server files are untouched.", m:8, ago:"2 min ago"},
+  {t:"File converter app", st:"waiting", said:"It really is big. Capricorn is now about 14,000 lines of Swift across 40-odd files, plus a built-in AI model.", m:16, ago:"25 min ago"},
+];
+const LBL = {working:"Working", needs:"Needs you", waiting:"Finished"};
+$("#agSub").textContent = "1 working · 1 needs you";
+$("#agrid").innerHTML = A.map(a => `<div class="island ag ${a.st}">
+  <svg class="edge" preserveAspectRatio="none"><rect x="1" y="1" rx="21" pathLength="100" width="calc(100% - 2px)" height="calc(100% - 2px)"/></svg>
+  <div class="st"><i></i>${LBL[a.st]}</div><h3>${esc(a.t)}</h3><p>${esc(a.said)}</p>
+  <div class="ft"><span>${a.m} messages · ${a.ago}</span><span class="sp"></span><button class="btn" style="height:28px">+ To-do</button><button class="btn w" style="height:28px">Open</button></div></div>`).join("");
+$("#agrid").addEventListener("click", e => { if (e.target.closest(".btn")) chin(e.target.textContent.trim() === "Open" ? "Opening Claude…" : "Added to To-do"); });
+</script>
+</body></html>

@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Study mode motion</title>
+<style>
+:root{color-scheme:dark;--text:#f5f5f7;--muted:rgba(245,245,247,.55);--faint:rgba(245,245,247,.32);--line:rgba(255,255,255,.08);--card:#111113;--win:#0a0a0b}
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.page{max-width:1080px;margin:0 auto;padding:24px 16px 40px}
+h1.t{font-size:20px;font-weight:700;margin:0 0 2px}
+.sub{color:var(--muted);margin:0 0 16px}
+/* the "screen": notch + window */
+.screen{position:relative;background:#18181a;border-radius:18px;padding:54px 30px 30px;overflow:hidden}
+.notch{position:absolute;top:0;left:50%;translate:-50% 0;height:30px;display:flex;justify-content:center;z-index:5}
+.isl{height:30px;width:150px;border-radius:0 0 16px 16px;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap}
+.isl span{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;opacity:0}
+.win{position:relative;height:600px;border-radius:14px;background:var(--win);box-shadow:0 0 0 1px rgba(255,255,255,.1),0 30px 80px rgba(0,0,0,.6);overflow:hidden;display:flex;transform-origin:50% 0}
+.back{position:absolute;inset:0;display:flex;transform-origin:50% 30%}
+aside{width:200px;flex:none;overflow:hidden;background:#0e0e10;border-right:1px solid var(--line)}
+.side-in{width:200px;padding:14px 10px}
+.lights{display:flex;gap:8px;padding:2px 6px 22px}.lights i{width:12px;height:12px;border-radius:50%;background:#3a3a3c}
+.row{height:30px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:8px;color:var(--muted);font-weight:500}
+.row.on{background:rgba(255,255,255,.08);color:var(--text)}
+.row b{width:14px;height:14px;border-radius:4px;border:1.5px solid currentColor;opacity:.7}
+.lbl{font-size:11px;font-weight:600;color:var(--faint);padding:16px 10px 6px}
+main{position:relative;flex:1;min-width:0}
+.view{position:absolute;inset:0;padding:22px 28px}
+.col{max-width:720px;margin:0 auto}
+.card{background:var(--card);border-radius:18px;box-shadow:inset 0 0 0 1px var(--line)}
+h2{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:0}
+.muted{color:var(--muted)}
+.btn{height:32px;padding:0 14px;border-radius:99px;border:0;font:inherit;font-weight:600;font-size:13px;background:rgba(255,255,255,.09);color:var(--text);cursor:pointer;white-space:nowrap}
+.btn.w{background:#fff;color:#000}
+/* Focus view */
+#tF{margin-top:18px;height:228px;display:flex;align-items:center;gap:30px;padding:0 30px}
+.dig{font-size:104px;font-weight:300;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
+.fr{flex:1;display:grid;gap:12px}
+.inp{height:38px;border-radius:10px;background:rgba(255,255,255,.05);color:var(--faint);display:flex;align-items:center;padding:0 12px}
+#exF{margin-top:14px;padding:20px 24px;display:flex;align-items:center;gap:14px}
+#exF .g{flex:1}
+#pill{height:38px;padding:0 18px;font-size:13.5px}
+/* Study view */
+.sh{display:flex;align-items:flex-end;gap:12px}
+.sh .g{flex:1}
+.eye{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--muted);margin-bottom:3px}
+#cd{margin-top:16px;height:104px;padding:18px 24px;display:flex;align-items:flex-end;gap:28px;position:relative}
+#cd .g{flex:1}
+.cdv{font-size:40px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+.st{text-align:right}.st b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.st span{font-size:12px;color:var(--muted)}
+#tS{margin-top:12px;height:104px;display:flex;align-items:center;gap:22px;padding:0 24px}
+#tS .digS{font-size:52px;font-weight:300;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1}
+.grid{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid .card{padding:14px 18px;height:196px}
+.grid h3{margin:0 0 8px;font-size:14px}
+.li{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);font-size:13px}
+/* sheet (idea 4) */
+.sheet{position:absolute;left:0;right:0;top:14px;bottom:0;border-radius:14px 14px 0 0;background:#050505;box-shadow:0 -1px 0 rgba(255,255,255,.12),0 -20px 60px rgba(0,0,0,.6);display:none;z-index:3;touch-action:none}
+.grab{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);margin:8px auto 0;cursor:grab}
+.sheet .view{top:14px}
+.shade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:2}
+.morph{position:absolute;z-index:4;overflow:hidden;pointer-events:none}
+/* controls */
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 6px}
+.opt{height:34px;padding:0 14px;border-radius:99px;border:0;background:rgba(255,255,255,.08);color:var(--text);font:inherit;font-weight:500;cursor:pointer}
+.opt:hover{background:rgba(255,255,255,.14)}
+.opt[aria-pressed=true]{background:#fff;color:#000}
+.opt:focus-visible,.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.desc{color:var(--muted);max-width:78ch;min-height:44px;margin:6px 0 0}
+.desc b{color:var(--text)}
+</style></head><body><div class="page">
+<h1 class="t">Study mode motion</h1>
+<p class="sub">Pick an idea, then press <b>Study mode · OOP in 1d</b> inside the window. <b>Exit study mode</b> goes back.</p>
+
+<div class="screen">
+  <div class="notch"><div class="isl" id="isl"><span id="islT">OOP · 1d 10h</span></div></div>
+  <div class="win" id="win">
+    <div class="back" id="back">
+      <aside id="side"><div class="side-in">
+        <div class="lights"><i></i><i></i><i></i></div>
+        <div class="row on"><b></b>Focus</div><div class="row"><b></b>To-do</div><div class="row"><b></b>Claude</div>
+        <div class="lbl">Sorter</div><div class="row"><b></b>Organizer</div><div class="row"><b></b>Summary</div><div class="row"><b></b>Needs Your OK</div>
+      </div></aside>
+      <main id="main">
+        <section class="view" id="vF"><div class="col">
+          <h2>Focus</h2>
+          <div class="card" id="tF"><div class="dig" id="digF">00:00</div>
+            <div class="fr"><div class="inp">What are you working on?</div><div><button class="btn w" tabindex="-1">Start focus</button></div><div class="muted" style="font-size:12.5px">1h today · 3-day streak</div></div></div>
+          <div class="card" id="exF"><div class="g"><b style="font-size:15px">Object Oriented Programming with C++</b><div class="muted" style="font-size:13px">Thu 10 Dec at 9:30 · 0 of 5 units done</div></div>
+            <button class="btn w" id="pill">Study mode · OOP in 1d</button></div>
+        </div></section>
+        <section class="view" id="vS" style="display:none"><div class="col">
+          <div class="sh" id="sh"><div class="g"><div class="eye">STUDY MODE</div><h2 style="font-size:22px">Object Oriented Programming with C++</h2></div><button class="btn" id="exit">Exit study mode</button></div>
+          <div class="card" id="cd"><div class="g" id="cdIn"><div class="muted" style="font-size:12.5px">TCS307 · Thursday 10 December at 9:30</div><div class="cdv">1 day 10 h</div></div>
+            <div class="st"><b>0/5</b><span>units done</span></div><div class="st"><b>12h 30m</b><span>planned</span></div></div>
+          <div class="card" id="tS"><div class="digS" id="digS">00:00</div><div class="g"><b>Introduction</b><div class="muted" style="font-size:12.5px">Next · tomorrow 9:00 · then Classes & Objects</div></div><button class="btn w" tabindex="-1">Start focus</button></div>
+          <div class="grid" id="grid">
+            <div class="card"><h3>Units</h3><div class="li"><span>Introduction</span><span class="muted">2h 30m</span></div><div class="li"><span>Classes & Objects</span><span class="muted">2h 30m</span></div><div class="li"><span>Inheritance</span><span class="muted">2h 30m</span></div><div class="li"><span>Virtual functions</span><span class="muted">2h 30m</span></div></div>
+            <div class="card"><h3>Plan · tomorrow</h3><div class="li"><span class="muted">9:00</span><span>Introduction</span></div><div class="li"><span class="muted">10:30</span><span>Introduction</span></div><div class="li"><span class="muted">12:00</span><span>Classes & Objects</span></div><div class="li"><span class="muted">1:30</span><span>Classes & Objects</span></div></div>
+          </div>
+        </div></section>
+      </main>
+    </div>
+    <div class="shade" id="shade"></div>
+    <div class="sheet" id="sheet"><div class="grab" id="grab" title="Drag down to exit"></div></div>
+  </div>
+</div>
+
+<div class="bar" role="group" aria-label="Idea">
+  <button class="opt" data-i="1" aria-pressed="false">1 · The app changes shape</button>
+  <button class="opt" data-i="2" aria-pressed="false">2 · Button becomes the screen</button>
+  <button class="opt" data-i="3" aria-pressed="false">3 · Lights down</button>
+  <button class="opt" data-i="4" aria-pressed="false">4 · Sheet over your day</button>
+  <button class="opt" data-i="5" aria-pressed="true">1 + 2 · My pick</button>
+</div>
+<p class="desc" id="desc" aria-live="polite"></p>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const win = $("#win"), back = $("#back"), side = $("#side"), vF = $("#vF"), vS = $("#vS"), isl = $("#isl"), islT = $("#islT"), sheet = $("#sheet"), shade = $("#shade");
+const reduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* spring physics -> CSS linear() easing */
+function spring(stiffness = 210, damping = 26) {
+  let x = 0, v = 0; const dt = 1 / 120, pts = [0];
+  for (let t = 0; t < 2; t += dt) {
+    v += (-stiffness * (x - 1) - damping * v) * dt; x += v * dt; pts.push(+x.toFixed(4));
+    if (t > .2 && Math.abs(x - 1) < .0008 && Math.abs(v) < .01) break;
+  }
+  pts[pts.length - 1] = 1;
+  return {easing: `linear(${pts.join(",")})`, duration: Math.round(pts.length * dt * 1000)};
+}
+const SNAP = spring(260, 30), SOFT = spring(170, 26), GENTLE = spring(190, 28);
+const tw = (el, from, to, opt) => { Object.assign(el.style, to); return el.animate([from, to], {fill: "none", ...opt}); };
+const rel = el => { const a = el.getBoundingClientRect(), w = win.getBoundingClientRect(); return {x: a.left - w.left, y: a.top - w.top, w: a.width, h: a.height}; };
+const later = ms => new Promise(r => setTimeout(r, ms));
+/* wait for a step; if the idea was switched meanwhile, stop this run quietly */
+async function ok(g, p) { try { await p; } catch (e) { if (e.name !== "AbortError") throw e; } if (g !== gen) throw new DOMException("stale run", "AbortError"); }
+
+let idea = 5, study = false, busy = false, gen = 0;
+function islOn(on) {
+  tw(isl, {width: on ? "150px" : "236px"}, {width: on ? "236px" : "150px"}, SOFT);
+  tw(islT, {opacity: on ? 0 : 1}, {opacity: on ? 1 : 0}, {duration: on ? 260 : 120, delay: on ? 120 : 0, easing: "ease-out"});
+}
+function sideOn(on) {   // the sidebar folds away / comes back
+  tw(side, {width: on ? "0px" : "200px", opacity: on ? 0 : 1}, {width: on ? "200px" : "0px", opacity: on ? 1 : 0}, SNAP);
+}
+function fadeIn(els, base = 0, step = 50, dy = 10) {
+  els.forEach((el, i) => tw(el, {opacity: 0, transform: `translateY(${dy}px)`}, {opacity: 1, transform: "none"}, {...SOFT, delay: base + i * step}));
+}
+function show(el, on) { el.style.display = on ? "" : "none"; }
+const studyParts = () => [$("#sh"), $("#cd"), $("#tS"), $("#grid")];
+const focusParts = () => [$("#vF h2"), $("#tF"), $("#exF")];
+
+/* ---------- 1 · the app changes shape ---------- */
+async function shape(on) { const g = gen;
+  sideOn(!on); islOn(on);
+  if (on) {
+    tw(vF, {opacity: 1, transform: "none"}, {opacity: 0, transform: "scale(.985)"}, {duration: 160, easing: "ease-in"});
+    await ok(g, later(110)); show(vF, false); show(vS, true); vF.style.opacity = 1; vF.style.transform = "";
+    fadeIn(studyParts(), 0, 45);
+  } else {
+    tw(vS, {opacity: 1}, {opacity: 0}, {duration: 140, easing: "ease-in"});
+    await ok(g, later(110)); show(vS, false); vS.style.opacity = 1; show(vF, true); fadeIn(focusParts(), 0, 45);
+  }
+}
+
+/* ---------- 2 · the button becomes the screen ---------- */
+async function morph(on, withSide) { const g = gen;
+  const pill = $("#pill"), cd = $("#cd");
+  const a = on ? rel(pill) : rel(cd);
+  if (withSide) sideOn(!on);
+  if (on) { show(vS, true); studyParts().forEach(p => p.style.opacity = 0); }
+  else { show(vF, true); focusParts().forEach(p => p.style.opacity = 0); }
+  const b = on ? rel(cd) : rel(pill);
+  const m = document.createElement("div"); m.className = "morph"; win.appendChild(m);
+  const label = document.createElement("div"); label.textContent = "Study mode · OOP in 1d";
+  Object.assign(label.style, {position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "#000", fontWeight: 600, fontSize: "13.5px", whiteSpace: "nowrap"});
+  const inner = cd.cloneNode(true); inner.removeAttribute("id");
+  Object.assign(inner.style, {position: "absolute", left: 0, top: 0, width: rel(cd).w + "px", height: rel(cd).h + "px", margin: 0, background: "transparent", boxShadow: "none", opacity: 1});
+  if (!on) { inner.style.width = a.w + "px"; inner.style.height = a.h + "px"; }
+  m.append(inner, label);
+  const pillS = {background: "#ffffff", borderRadius: "19px"}, cardS = {background: "#111113", borderRadius: "18px"};
+  const from = {left: a.x + "px", top: a.y + "px", width: a.w + "px", height: a.h + "px", ...(on ? pillS : cardS)};
+  const to = {left: b.x + "px", top: b.y + "px", width: b.w + "px", height: b.h + "px", ...(on ? cardS : pillS)};
+  const run = tw(m, from, to, SOFT);
+  tw(label, {opacity: on ? 1 : 0}, {opacity: on ? 0 : 1}, {duration: on ? 140 : 200, delay: on ? 0 : SOFT.duration * .35, easing: "ease-out"});
+  tw(inner, {opacity: on ? 0 : 1}, {opacity: on ? 1 : 0}, {duration: on ? 240 : 120, delay: on ? SOFT.duration * .3 : 0, easing: "ease-out"});
+  islOn(on);
+  if (on) {
+    pill.style.visibility = "hidden";
+    focusParts().filter(p => p.id !== "exF").concat([$("#exF")]).forEach(p => tw(p, {opacity: 1}, {opacity: 0}, {duration: 160, easing: "ease-in"}));
+    await ok(g, later(140)); show(vF, false); focusParts().forEach(p => p.style.opacity = 1); pill.style.visibility = "";
+    [$("#sh"), $("#tS"), $("#grid")].forEach((p, i) => tw(p, {opacity: 0, transform: "translateY(10px)"}, {opacity: 1, transform: "none"}, {...SOFT, delay: 60 + i * 60}));
+    await ok(g, run.finished); cd.style.opacity = 1; m.remove();
+  } else {
+    cd.style.opacity = 0;
+    [$("#sh"), $("#tS"), $("#grid")].forEach(p => tw(p, {opacity: 1}, {opacity: 0}, {duration: 150, easing: "ease-in"}));
+    $("#pill").style.visibility = "hidden";
+    await ok(g, later(120)); show(vS, false); studyParts().forEach(p => p.style.opacity = 1);
+    [$("#vF h2"), $("#tF"), $("#exF")].forEach((p, i) => tw(p, {opacity: 0, transform: "translateY(-6px)"}, {opacity: 1, transform: "none"}, {...SOFT, delay: i * 50}));
+    await ok(g, run.finished); $("#pill").style.visibility = ""; m.remove();
+  }
+}
+
+/* ---------- 3 · lights down ---------- */
+async function lights(on) { const g = gen;
+  const src = on ? $("#digF") : $("#digS"), dst = on ? $("#digS") : $("#digF");
+  const a = rel(src);
+  tw(shade, {opacity: 0}, {opacity: .94}, {duration: 340, easing: "cubic-bezier(.4,0,.2,1)"});
+  const c = src.cloneNode(true); c.removeAttribute("id"); c.className = src.className + " morph";
+  Object.assign(c.style, {left: a.x + "px", top: a.y + "px", width: a.w + "px", transformOrigin: "0 0", margin: 0, zIndex: 5}); win.appendChild(c);
+  src.style.visibility = "hidden";
+  await ok(g, later(330));
+  show(on ? vF : vS, false); show(on ? vS : vF, true); src.style.visibility = "";
+  dst.style.visibility = "hidden";
+  const b = rel(dst), s = b.h / a.h;
+  islOn(on);
+  const glide = c.animate([{transform: "none"}, {transform: `translate(${b.x - a.x}px,${b.y - a.y}px) scale(${s})`}], {...GENTLE, fill: "forwards"});
+  tw(shade, {opacity: .94}, {opacity: 0}, {duration: 460, delay: 90, easing: "cubic-bezier(.4,0,.2,1)"});
+  await ok(g, glide.finished); dst.style.visibility = ""; c.remove();
+}
+
+/* ---------- 4 · a sheet over your day ---------- */
+async function sheetMode(on) { const g = gen;
+  if (on) {
+    sheet.appendChild(vS); show(vS, true); sheet.style.display = "block";
+    tw(sheet, {transform: "translateY(100%)"}, {transform: "translateY(0)"}, SOFT);
+    tw(back, {transform: "scale(1)", filter: "brightness(1)", borderRadius: "0px"}, {transform: "scale(.94)", filter: "brightness(.45)", borderRadius: "14px"}, SOFT);
+    back.style.overflow = "hidden";
+  } else {
+    const a = tw(sheet, {transform: getComputedStyle(sheet).transform === "none" ? "translateY(0)" : getComputedStyle(sheet).transform}, {transform: "translateY(100%)"}, SNAP);
+    tw(back, {transform: getComputedStyle(back).transform, filter: getComputedStyle(back).filter, borderRadius: "14px"}, {transform: "scale(1)", filter: "brightness(1)", borderRadius: "0px"}, SNAP);
+    await ok(g, a.finished); sheet.style.display = "none"; sheet.style.transform = ""; show(vS, false); $("#main").appendChild(vS);
+  }
+  islOn(on);
+}
+/* drag the sheet down to leave */
+let drag = null;
+sheet.addEventListener("pointerdown", e => { if (idea !== 4 || !study || busy || e.target.closest("button") || e.clientY - sheet.getBoundingClientRect().top > 60) return; drag = {y: e.clientY}; sheet.setPointerCapture(e.pointerId); });
+sheet.addEventListener("pointermove", e => {
+  if (!drag) return; const d = Math.max(0, e.clientY - drag.y); drag.d = d;
+  sheet.style.transform = `translateY(${d}px)`; const k = Math.min(1, d / 500);
+  back.style.transform = `scale(${.94 + .06 * k})`; back.style.filter = `brightness(${.45 + .55 * k})`;
+});
+sheet.addEventListener("pointerup", async () => {
+  if (!drag) return; const d = drag.d || 0; drag = null;
+  if (d > 110) return toggle();
+  tw(sheet, {transform: `translateY(${d}px)`}, {transform: "translateY(0)"}, SNAP);
+  tw(back, {transform: back.style.transform, filter: back.style.filter}, {transform: "scale(.94)", filter: "brightness(.45)"}, SNAP);
+});
+
+/* ---------- plumbing ---------- */
+async function toggle() {
+  if (busy) return; busy = true; const on = !study, g = gen;
+  try {
+    if (reduce()) {
+      const out = on ? vF : vS, inn = on ? vS : vF;
+      tw(out, {opacity: 1}, {opacity: 0}, {duration: 150}); await later(150); show(out, false); out.style.opacity = 1; show(inn, true); tw(inn, {opacity: 0}, {opacity: 1}, {duration: 150});
+      if (idea === 1 || idea === 5) side.style.width = on ? "0px" : "200px";
+      isl.style.width = on ? "236px" : "150px"; islT.style.opacity = on ? 1 : 0;
+    }
+    else if (idea === 1) await shape(on);
+    else if (idea === 2) await morph(on, false);
+    else if (idea === 3) await lights(on);
+    else if (idea === 4) await sheetMode(on);
+    else await morph(on, true);
+    if (g !== gen) return;                 // the idea was switched mid-way: reset() owns the state
+    study = on;
+    await later(60);
+    (on ? $("#exit") : $("#pill")).focus({preventScroll: true});
+  } catch (e) { if (e.name !== "AbortError") throw e; }
+  finally { if (g === gen) busy = false; }
+}
+function reset() {
+  gen++;
+  document.getAnimations().forEach(a => a.cancel());
+  win.querySelectorAll(".morph").forEach(m => m.remove());
+  $("#main").appendChild(vS); sheet.style.display = "none"; sheet.style.transform = "";
+  Object.assign(back.style, {transform: "", filter: "", borderRadius: "", overflow: ""});
+  side.style.width = "200px"; side.style.opacity = 1; shade.style.opacity = 0;
+  isl.style.width = "150px"; islT.style.opacity = 0;
+  [...studyParts(), ...focusParts(), vF, vS].forEach(p => { p.style.opacity = ""; p.style.transform = ""; });
+  ["#pill", "#digF", "#digS"].forEach(s => $(s).style.visibility = "");
+  show(vF, true); show(vS, false); study = false; busy = false;
+}
+const DESC = {
+  1: "<b>The app changes shape.</b> The sidebar folds away, the content settles into one centred column, and the island grows a countdown. Like going full screen: the mode actually removes things you'd click away to.",
+  2: "<b>Button becomes the screen.</b> The white pill you pressed grows into the countdown card; its label hands over to “1 day 10 h” mid-flight, and the rest follows in one after another.",
+  3: "<b>Lights down.</b> Everything dims to near black except the timer digits, which glide into their place in Study mode as the lights come back up. The slowest, calmest one.",
+  4: "<b>Sheet over your day.</b> Study mode slides up as a layer and Focus sinks back behind it. To leave, drag the sheet down by its top edge (or press Exit).",
+  5: "<b>1 + 2 · my pick.</b> The pill grows into the countdown while the sidebar folds away and the island picks up the countdown: one continuous motion, about 0.45 s on a spring.",
+};
+document.querySelectorAll("[data-i]").forEach(b => b.onclick = () => {
+  idea = +b.dataset.i; document.querySelectorAll("[data-i]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  $("#desc").innerHTML = DESC[idea]; reset();
+});
+$("#pill").onclick = toggle; $("#exit").onclick = toggle;
+document.addEventListener("keydown", e => { if (e.key === "Escape" && study) toggle(); });
+$("#desc").innerHTML = DESC[idea];
+</script></body></html>

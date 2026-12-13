@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Hand-off</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain, operational, like Stack itself
+   IDEA: a task slip passing desk to desk: Claude -> Kush -> Antigravity -> back
+   PICTURE: the live island pill + the stack card, stepping through statuses
+   COLOUR/TYPE: white, ink, signal green; Space Grotesk + Inter
+   LAYOUT: rail of 5 steps on top, island + card + "what Claude sees" below */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0d0c);--ink:light-dark(#0b0b10,#e9ece9);--mut:light-dark(#5d6460,#9aa29d);--line:light-dark(#e3e6e4,#232826);--card:light-dark(#f6f8f7,#141816);--go:#00a862;--mist:light-dark(#eafaf2,#0f2219);--warn:#d98a00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px);max-width:1240px;margin:auto}
+h1{font:600 clamp(28px,4vw,42px)/1.05 "Space Grotesk",sans-serif;margin:0 0 8px;text-wrap:balance}
+h2{font:600 18px/1.2 "Space Grotesk",sans-serif;margin:0 0 10px}
+p{margin:0 0 10px;max-width:68ch}.mut{color:var(--mut);font-size:14px}
+.rail{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0}
+.rail button{flex:1 1 150px;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;cursor:pointer;min-height:44px}
+.rail button b{display:block;font-size:12px;color:var(--mut);font-weight:500}
+.rail button[aria-current=true]{border-color:var(--go);background:var(--mist)}
+.rail button:focus-visible,.btn:focus-visible,select:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--bg)}
+.desk{background:linear-gradient(light-dark(#dfe5e2,#1a1f1d),light-dark(#cdd5d1,#111513));border-radius:12px;padding:12px 12px 24px;min-height:120px;display:flex;justify-content:center}
+.island{background:#000;color:#fff;border-radius:22px;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:440px;width:100%;font-size:14px;transition:all .25s}
+.island .dot{width:8px;height:8px;border-radius:50%;background:var(--go);flex:none}
+.island .dot.w{background:var(--warn)}
+.island .t{flex:1 1 180px}
+.island .t small{display:block;color:#a6aca9;font-size:12px}
+.btn{border:0;border-radius:999px;padding:8px 14px;font:600 13px Inter,sans-serif;cursor:pointer;min-height:36px}
+.btn.y{background:var(--go);color:#fff}.btn.n{background:#2a2d2c;color:#ddd}
+.btn.o{background:transparent;border:1px solid var(--line);color:var(--ink)}
+select{font:inherit;font-size:14px;padding:6px 8px;border-radius:8px;border:1px solid #3a3e3c;background:#161817;color:#fff;min-height:36px}
+.slip{margin-top:14px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:14px;font-size:14px}
+.slip .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.pill{font-size:12px;border-radius:999px;padding:2px 9px;border:1px solid var(--line);white-space:nowrap}
+.st{font-weight:600}.st.proposed{background:#fff4dc;color:#7a4d00;border-color:#f0d9a6}.st.new{background:var(--mist);color:#006b3f}.st.doing{background:#e5f0ff;color:#0b4ea2}.st.done{background:#0b0b10;color:#fff}.st.declined{color:var(--mut)}
+:root[data-theme=dark] .st.done,:root:not([data-theme=light]) .st.done{}
+pre{background:light-dark(#0b0b10,#050606);color:#d7ddd9;border-radius:10px;padding:12px;font-size:12.5px;overflow-x:auto;margin:8px 0 0;white-space:pre}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:8px}
+.facts div{border-top:2px solid var(--go);padding-top:8px;font-size:14px}
+.q{margin-top:10px;font-size:14px;border-left:3px solid var(--warn);padding-left:10px}
+@media(prefers-reduced-motion:reduce){.island{transition:none}}
+</style></head><body>
+<div class="band">
+<h1>Claude hands a task to Antigravity, you say go</h1>
+<p class="mut">Clickable prototype. Click the steps or the buttons. Sample task, nothing is sent.</p>
+<div class="rail" id="rail"></div>
+<div class="grid">
+ <div class="panel">
+  <h2>On your Mac</h2>
+  <div class="desk"><div class="island" id="island"></div></div>
+  <div class="slip" id="slip"></div>
+ </div>
+ <div class="panel">
+  <h2 id="ch">What Claude sees</h2>
+  <p class="mut" id="cnote"></p>
+  <pre id="code"></pre>
+ </div>
+</div>
+</div>
+<div class="band">
+<h2>Facts checked on your Mac</h2>
+<div class="facts">
+ <div><b>Antigravity has a CLI</b><br><code>agy</code> in ~/.local/bin can run a task headless: <code>agy -p "…" --mode plan --model …</code>. So Accept can wake it right away, no need to open the app.</div>
+ <div><b>Its real modes</b><br><code>--mode</code>: plan, accept-edits, auto. Models include Gemini 4 Neon / Carbon / Hydrogen (low–xhigh) and Claude Opus/Sonnet. The Stack field is <code>mode</code> + optional <code>model</code>.</div>
+ <div><b>MCP</b><br><code>agy mcp add stack python3 ~/.local/bin/stack_mcp.py</code> gives it stack_inbox / stack_reply. Today it has no MCP servers set.</div>
+ <div><b>One agent per files</b><br>Every hand-off names its <code>files</code>. Accept is blocked if another agent has an open task on the same files.</div>
+</div>
+<div class="q"><b>Your call:</b> on Accept, should Stack start <code>agy</code> in the background straight away (shown here), or just leave the task for when you open Antigravity?</div>
+</div>
+<script>
+{
+const S=[
+ {k:"proposed",lab:"Claude proposes",isl:"ask"},
+ {k:"new",lab:"You accept",isl:"ok"},
+ {k:"doing",lab:"Antigravity works",isl:"work"},
+ {k:"done",lab:"Report back",isl:"done"},
+ {k:"declined",lab:"Or: Not now",isl:"no"}];
+let i=0,mode="plan",model="gemini-4-neon-high";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const modes=["plan","accept-edits","auto"],models=["gemini-4-neon-high","gemini-4-carbon-medium","gemini-4-hydrogen-low","claude-sonnet-5-5-medium"];
+const opt=(a,v)=>a.map(x=>`<option${x===v?" selected":""}>${x}</option>`).join("");
+function go(n){i=n;render()}
+function render(){
+ const s=S[i];
+ $("rail").innerHTML=S.map((x,j)=>`<button aria-current="${j===i}" data-j="${j}"><b>${j<4?"Step "+(j+1):"Alt"}</b>${x.lab}</button>`).join("");
+ const I={
+  ask:`<span class="dot w"></span><span class="t">Claude → Antigravity: Fix receipt totals<small>OffPay · 2 files · <select id="mode" aria-label="Mode">${opt(modes,mode)}</select> <select id="model" aria-label="Model">${opt(models,model)}</select></small></span><button class="btn y" data-go="1">Accept</button><button class="btn n" data-go="4">Not now</button>`,
+  ok:`<span class="dot"></span><span class="t">Sent to Antigravity<small>${esc(mode)} · ${esc(model)} · starting…</small></span><button class="btn n" data-go="2">›</button>`,
+  work:`<span class="dot"></span><span class="t">Antigravity is on it<small>Fix receipt totals · ${esc(mode)}</small></span><button class="btn n" data-go="3">›</button>`,
+  done:`<span class="dot"></span><span class="t">Antigravity finished<small>Fix receipt totals · report ready</small></span><button class="btn n" data-go="0">Open</button>`,
+  no:`<span class="dot w"></span><span class="t">Kept for later<small>Still in Stack as declined; Claude is told</small></span><button class="btn n" data-go="0">Undo</button>`}[s.isl];
+ $("island").innerHTML=I;
+ const lines={proposed:"Waiting for Kush to accept",new:"Ready. Antigravity starts it",doing:"Antigravity set doing",done:"Reply: 2 files changed, tests pass",declined:"Kush said not now"};
+ $("slip").innerHTML=`<div class="row"><span class="pill st ${s.k}">${s.k}</span><span class="pill">from Claude (for Kush)</span><span class="pill">to Antigravity</span><span class="pill">mode ${esc(mode)}</span></div>
+ <b>Fix receipt totals rounding</b><div class="mut">files: offpay/receipt.py, tests/test_receipt.py · ${esc(lines[s.k])}</div>
+ ${s.k==="proposed"?'<div class="row" style="margin-top:10px"><button class="btn y" data-go="1">Accept</button><button class="btn o" data-go="4">Not now</button></div>':""}`;
+ const C={
+  proposed:["Claude called stack_send","stack_send(to=\"Antigravity\",\n  title=\"Fix receipt totals rounding\",\n  what=\"Round per line, not on total\",\n  files=[\"offpay/receipt.py\",\"tests/test_receipt.py\"],\n  mode=\""+mode+"\", model=\""+model+"\")\n\n→ status: proposed  (needs Kush)"],
+  new:["Accept flips the status and, if you agree, wakes Antigravity","status: proposed → new\n\n# background, no window:\nagy -p \"Do Stack task st-0412. Use stack_inbox,\n  set doing, work, then stack_reply.\" \\\n  --mode "+mode+" --model "+model],
+  doing:["Antigravity reads its inbox through Stack MCP","stack_inbox()  → st-0412  new\nstack_reply(\"st-0412\", status=\"doing\")"],
+  done:["Claude checks its outbox and gets the report","stack_inbox(outbox=True)\n→ st-0412  done\n  \"Rounded each line with Decimal;\n   added 3 tests; all pass.\n   Changed: receipt.py, test_receipt.py\""],
+  declined:["Claude sees it was not accepted","stack_inbox(outbox=True)\n→ st-0412  declined (Kush: not now)\n\nClaude does the work itself or asks later."]}[s.k];
+ $("cnote").textContent=C[0];$("code").textContent=C[1];
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-j],[data-go]");if(!b)return;go(+(b.dataset.j??b.dataset.go))});
+document.addEventListener("change",e=>{if(e.target.id==="mode")mode=e.target.value;if(e.target.id==="model")model=e.target.value;render()});
+render();
+}
+</script></body></html>

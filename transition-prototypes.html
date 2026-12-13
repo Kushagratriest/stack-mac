@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Study mode transitions</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0b0c;--card:#141416;--line:rgba(255,255,255,.09);--text:#f5f5f7;--muted:rgba(245,245,247,.56)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1040px;margin:0 auto;padding:28px 16px 48px}
+h1{font-size:22px;font-weight:700;letter-spacing:-.01em;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 22px}
+.stage{position:relative;border-radius:16px;overflow:hidden;box-shadow:0 0 0 1px var(--line);background:#000}
+canvas{display:block;width:100%;height:auto}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 8px}
+.opt{height:34px;padding:0 14px;border-radius:99px;border:0;background:rgba(255,255,255,.08);color:var(--text);font:inherit;font-weight:500;cursor:pointer}
+.opt:hover{background:rgba(255,255,255,.14)}
+.opt[aria-pressed=true]{background:#fff;color:#000}
+.opt:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.grow{flex:1}
+label.sp{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+input[type=range]{accent-color:#fff;width:120px}
+.desc{color:var(--muted);min-height:42px;margin:4px 0 0;max-width:70ch}
+.desc b{color:var(--text);font-weight:600}
+.note{margin-top:20px;color:var(--muted);font-size:12.5px}
+</style></head><body><div class="wrap">
+<h1>Study mode transitions</h1>
+<p class="sub">Pick a style, then press Play (or click the “Study mode” button inside the screen). Play again to go back to Focus.</p>
+<div class="stage"><canvas id="cv" width="960" height="560" aria-label="Preview of the app switching between Focus and Study mode"></canvas></div>
+<div class="bar" role="group" aria-label="Transition style">
+  <button class="opt" data-k="dissolve" aria-pressed="true">1 · Pixel dissolve</button>
+  <button class="opt" data-k="sweep" aria-pressed="false">2 · Pixel sweep (tiles flip)</button>
+  <button class="opt" data-k="mosaic" aria-pressed="false">3 · Mosaic</button>
+  <button class="opt" data-k="dither" aria-pressed="false">4 · Dither</button>
+  <button class="opt" data-k="cascade" aria-pressed="false">5 · Pixel cascade</button>
+  <span class="grow"></span>
+  <label class="sp">Speed <input type="range" id="dur" min="350" max="1600" step="50" value="800" aria-label="Duration"> <span id="durv">0.8 s</span></label>
+  <button class="opt" id="play" style="background:#fff;color:#000">Play</button>
+</div>
+<p class="desc" id="desc" aria-live="polite"></p>
+<p class="note">All five are drawn from the real pixels of both screens, black and white only. With “Reduce motion” on in macOS, any of them becomes a plain 150 ms fade.</p>
+</div>
+<script>
+const cv = document.getElementById("cv"), W = 960, H = 560;
+const DPR = Math.min(2, window.devicePixelRatio || 1);
+cv.width = W * DPR; cv.height = H * DPR;
+const ctx = cv.getContext("2d"); ctx.scale(DPR, DPR);
+const off = () => { const c = document.createElement("canvas"); c.width = W * DPR; c.height = H * DPR; const x = c.getContext("2d"); x.scale(DPR, DPR); return [c, x]; };
+const F = (w, s) => `${w} ${s}px -apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif`;
+const BTN = {x: 700, y: 404, w: 214, h: 40};   // the "Study mode" button on the Focus screen
+
+function rr(x, c, y, w, h, r, fill, stroke) { x.beginPath(); x.roundRect(c, y, w, h, r); if (fill) { x.fillStyle = fill; x.fill(); } if (stroke) { x.strokeStyle = stroke; x.stroke(); } }
+function txt(x, s, px, py, font, color, align = "left") { x.font = font; x.fillStyle = color; x.textAlign = align; x.textBaseline = "alphabetic"; x.fillText(s, px, py); }
+const MUTED = "rgba(245,245,247,.55)", LINE = "rgba(255,255,255,.08)", CARD = "#0f0f11", TEXT = "#f5f5f7";
+
+function drawFocus(x) {
+  x.fillStyle = "#0b0b0c"; x.fillRect(0, 0, W, H);
+  txt(x, "Focus", 40, 64, F(700, 28), TEXT);
+  rr(x, 40, 92, 880, 250, 22, CARD, LINE);
+  txt(x, "●  Ready", 76, 150, F(500, 13), MUTED);
+  txt(x, "00:00", 70, 270, F(300, 116), TEXT);
+  rr(x, 470, 132, 410, 40, 10, "rgba(255,255,255,.05)");
+  txt(x, "What are you working on?", 486, 158, F(400, 14), "rgba(245,245,247,.35)");
+  rr(x, 470, 192, 112, 36, 18, "#fff"); txt(x, "Start focus", 526, 215, F(600, 13.5), "#000", "center");
+  txt(x, "1h today · 3-day streak", 470, 262, F(400, 12.5), MUTED);
+  rr(x, 40, 364, 880, 120, 22, CARD, LINE);
+  txt(x, "Object Oriented Programming with C++", 72, 414, F(650, 16), TEXT);
+  txt(x, "Thu 10 Dec at 9:30 · 0 of 5 units done", 72, 438, F(400, 13), MUTED);
+  rr(x, BTN.x, BTN.y, BTN.w, BTN.h, 20, "#fff"); txt(x, "Study mode · OOP in 1d", BTN.x + BTN.w / 2, BTN.y + 26, F(600, 13.5), "#000", "center");
+}
+function drawStudy(x) {
+  x.fillStyle = "#050505"; x.fillRect(0, 0, W, H);
+  txt(x, "STUDY MODE", 40, 40, F(600, 11.5), MUTED);
+  txt(x, "Object Oriented Programming with C++", 40, 72, F(700, 26), TEXT);
+  rr(x, 724, 46, 196, 34, 17, "rgba(255,255,255,.08)"); txt(x, "Exit study mode", 822, 68, F(500, 13), TEXT, "center");
+  rr(x, 40, 100, 880, 110, 22, CARD, LINE);
+  txt(x, "TCS307 · Thursday 10 December at 9:30", 72, 136, F(400, 13), MUTED);
+  txt(x, "1 day 10 h", 70, 186, F(700, 44), TEXT);
+  txt(x, "0/5", 752, 168, F(650, 22), TEXT, "right"); txt(x, "units done", 752, 190, F(400, 12.5), MUTED, "right");
+  txt(x, "12h 30m", 884, 168, F(650, 22), TEXT, "right"); txt(x, "planned", 884, 190, F(400, 12.5), MUTED, "right");
+  rr(x, 40, 228, 432, 300, 22, CARD, LINE); rr(x, 488, 228, 432, 300, 22, CARD, LINE);
+  txt(x, "Units", 68, 266, F(650, 16), TEXT); txt(x, "Plan", 516, 266, F(650, 16), TEXT);
+  ["Introduction", "Classes & Objects", "Inheritance", "Virtual functions", "I/O System and STL"].forEach((u, i) => {
+    const y = 300 + i * 44; rr(x, 68, y - 13, 16, 16, 4, null, "rgba(255,255,255,.35)");
+    txt(x, u, 96, y, F(550, 14), TEXT); txt(x, "2h 30m planned", 96, y + 17, F(400, 12), MUTED);
+  });
+  rr(x, 516, 284, 96, 28, 14, "#fff"); txt(x, "Tomorrow", 564, 303, F(600, 12.5), "#000", "center");
+  [["9:00–10:15", "Introduction"], ["10:30–11:45", "Introduction"], ["12:00–1:15", "Classes & Objects"], ["1:30–2:45", "Classes & Objects"], ["3:00–4:15", "Inheritance"]].forEach(([t, u], i) => {
+    const y = 344 + i * 36; txt(x, t, 516, y, F(400, 13), MUTED); txt(x, u, 616, y, F(500, 13.5), TEXT);
+  });
+}
+const [A, ax] = off(), [B, bx] = off(); drawFocus(ax); drawStudy(bx);
+const DESC = {
+  dissolve: "<b>Pixel dissolve.</b> The Focus screen breaks into small squares that switch to the Study screen in a random order. Quiet, even, no direction.",
+  sweep: "<b>Pixel sweep.</b> Square tiles flip over like cards, in a wave that starts at the button you pressed. You can see where the change came from.",
+  mosaic: "<b>Mosaic.</b> The whole screen gets blockier until it's just big pixels, swaps, then sharpens into Study mode. Feels like changing channel.",
+  dither: "<b>Dither.</b> Fine pixels resolve in an ordered checker pattern (like old Mac dithering), so the new screen appears evenly everywhere at once.",
+  cascade: "<b>Pixel cascade.</b> Columns of pixels drop in from the top, each column a little later than the last, from the button outward. Most motion of the five.",
+};
+let kind = "dissolve", dur = 800, showingB = false, anim = null;
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const clamp = v => Math.max(0, Math.min(1, v));
+const TILE = 12, COLS = Math.ceil(W / TILE), ROWS = Math.ceil(H / TILE);
+const order = Array.from({length: COLS * ROWS}, (_, i) => i).sort(() => Math.random() - .5);
+const tile = (src, c, r) => ctx.drawImage(src, c * TILE * DPR, r * TILE * DPR, TILE * DPR, TILE * DPR, c * TILE, r * TILE, TILE, TILE);
+const ORIGIN = {x: BTN.x + BTN.w / 2, y: BTN.y + BTN.h / 2};
+const maxD = Math.hypot(Math.max(ORIGIN.x, W - ORIGIN.x), Math.max(ORIGIN.y, H - ORIGIN.y));
+const BAYER = [0,32,8,40,2,34,10,42,48,16,56,24,50,18,58,26,12,44,4,36,14,46,6,38,60,28,52,20,62,30,54,22,3,35,11,43,1,33,9,41,51,19,59,27,49,17,57,25,15,47,7,39,13,45,5,37,63,31,55,23,61,29,53,21];
+const small = document.createElement("canvas"), sx = small.getContext("2d");
+
+function frame(from, to, t) {
+  ctx.imageSmoothingEnabled = true;
+  if (kind === "dissolve") {
+    ctx.drawImage(from, 0, 0, W, H);
+    const k = Math.floor(ease(t) * order.length);
+    for (let i = 0; i < k; i++) tile(to, order[i] % COLS, (order[i] / COLS) | 0);
+  } else if (kind === "sweep") {
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const d = Math.hypot(c * TILE + 6 - ORIGIN.x, r * TILE + 6 - ORIGIN.y) / maxD;
+      const p = clamp((t - d * .6) / .4), src = p < .5 ? from : to, s = Math.abs(Math.cos(p * Math.PI));
+      const h = TILE * Math.max(.04, s);
+      ctx.drawImage(src, c * TILE * DPR, r * TILE * DPR, TILE * DPR, TILE * DPR, c * TILE, r * TILE + (TILE - h) / 2, TILE, h);
+    }
+  } else if (kind === "mosaic") {
+    const half = t < .5, p = half ? ease(t * 2) : 1 - ease((t - .5) * 2), src = half ? from : to;
+    const block = 1 + p * 36;
+    if (block < 1.5) { ctx.drawImage(src, 0, 0, W, H); return; }
+    small.width = Math.max(1, Math.round(W / block)); small.height = Math.max(1, Math.round(H / block));
+    sx.imageSmoothingEnabled = true; sx.drawImage(src, 0, 0, small.width, small.height);
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(small, 0, 0, W, H);
+  } else if (kind === "dither") {
+    ctx.drawImage(from, 0, 0, W, H);
+    const th = ease(t) * 64, P = 6, cs = Math.ceil(W / P), rs = Math.ceil(H / P);
+    for (let r = 0; r < rs; r++) for (let c = 0; c < cs; c++)
+      if (BAYER[(r % 8) * 8 + (c % 8)] < th) ctx.drawImage(to, c * P * DPR, r * P * DPR, P * DPR, P * DPR, c * P, r * P, P, P);
+  } else if (kind === "cascade") {
+    ctx.drawImage(from, 0, 0, W, H);
+    for (let c = 0; c < COLS; c++) {
+      const d = Math.abs(c * TILE + 6 - ORIGIN.x) / Math.max(ORIGIN.x, W - ORIGIN.x);
+      const p = clamp((t - d * .45) / .55);
+      const rowsIn = Math.floor(ease(p) * ROWS);
+      for (let r = 0; r < rowsIn; r++) tile(to, c, r);
+      if (rowsIn < ROWS && p > 0) {          // the falling pixel at the head of the column
+        const y = rowsIn * TILE; ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.fillRect(c * TILE + 3, y + 3, TILE - 6, TILE - 6);
+      }
+    }
+  }
+}
+function play() {
+  if (anim) return;
+  const from = showingB ? B : A, to = showingB ? A : B, reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const D = reduce ? 150 : dur, t0 = performance.now();
+  const step = now => {
+    const t = clamp((now - t0) / D);
+    if (reduce) { ctx.globalAlpha = 1; ctx.drawImage(from, 0, 0, W, H); ctx.globalAlpha = t; ctx.drawImage(to, 0, 0, W, H); ctx.globalAlpha = 1; }
+    else frame(from, to, t);
+    if (t < 1) anim = requestAnimationFrame(step);
+    else { anim = null; showingB = !showingB; ctx.imageSmoothingEnabled = true; ctx.drawImage(to, 0, 0, W, H); }
+  };
+  anim = requestAnimationFrame(step);
+}
+document.querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
+  kind = b.dataset.k; document.querySelectorAll("[data-k]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  document.getElementById("desc").innerHTML = DESC[kind];
+  if (anim) { cancelAnimationFrame(anim); anim = null; }
+  showingB = false; ctx.drawImage(A, 0, 0, W, H); setTimeout(play, 120);
+});
+document.getElementById("play").onclick = play;
+document.getElementById("dur").oninput = e => { dur = +e.target.value; document.getElementById("durv").textContent = (dur / 1000).toFixed(2).replace(/0$/, "") + " s"; };
+cv.addEventListener("click", e => {
+  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
+  const hit = showingB ? (x > 724 && x < 920 && y > 46 && y < 80) : (x > BTN.x && x < BTN.x + BTN.w && y > BTN.y && y < BTN.y + BTN.h);
+  if (hit) play();
+});
+document.getElementById("desc").innerHTML = DESC[kind];
+ctx.drawImage(A, 0, 0, W, H);
+</script></body></html>

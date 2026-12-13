@@ -1,0 +1,19 @@
+# built apps and binaries
+/Stack
+/DownloadsSorter
+/stack-text
+*.app
+# backups kept next to the code (name_before_change.*) and retired code
+*_before_*
+*_removed*
+*_version.swift
+backups_integration/
+Sources_placeholders/
+# keys and local state: never in git
+*.pem
+secrets.json
+.env
+# caches
+__pycache__/
+*.pyc
+.DS_Store

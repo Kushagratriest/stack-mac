@@ -1,0 +1,7 @@
+{
+  "name": "com.isle.bridge",
+  "description": "Isle browser bridge",
+  "path": "/Applications/Isle.app/Contents/MacOS/BrowserHost",
+  "type": "stdio",
+  "allowed_origins": ["chrome-extension://REPLACE_WITH_EXTENSION_ID/"]
+}

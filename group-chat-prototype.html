@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stack Group Chat</title>
+<style>
+/* VOICE: native Mac, quiet, Stack's own look
+   IDEA: one thread, three people; agents only speak when Kush calls on them
+   PICTURE: the thread with member bar, @-mention composer and the edit lock
+   COLOUR/TYPE: Stack system blue, white / dark grey; SF system font
+   LAYOUT: chat left, rules panel right; stacked on phones */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1e1e1e);--side:light-dark(#f5f5f7,#262626);--ink:light-dark(#1d1d1f,#f2f2f2);--mut:light-dark(#6e6e73,#a1a1a6);--line:light-dark(#e5e5ea,#3a3a3c);--accent:light-dark(#007aff,#0a84ff);--soft:color-mix(in srgb,var(--accent) 13%,transparent);--bub:light-dark(#f2f2f7,#2c2c2e);--ok:light-dark(#1e7b3a,#4cc38a);--warn:light-dark(#8a5a00,#f5b84a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;overflow-x:clip}
+.note{font-size:12px;color:var(--mut);padding:8px 16px;border-bottom:1px solid var(--line)}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 300px;min-height:calc(100vh - 34px)}
+@media(max-width:820px){.app{grid-template-columns:minmax(0,1fr)}.rules{border-left:0;border-top:1px solid var(--line)}}
+.chat{display:flex;flex-direction:column}
+.head{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.head h1{font-size:18px;margin:0;flex:1 1 200px}
+.mem{display:flex;gap:6px;flex-wrap:wrap}
+.m{display:flex;align-items:center;gap:6px;font-size:12.5px;background:var(--bub);border-radius:999px;padding:3px 10px 3px 3px}
+.av{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;flex:none}
+.m small{color:var(--mut)}
+.lock{font-size:12.5px;border-radius:999px;padding:4px 10px;font-weight:600}
+.lock.off{background:var(--bub);color:var(--mut)}.lock.on{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.th{flex:1;padding:16px 20px;display:flex;flex-direction:column;gap:12px;max-width:820px}
+.msg{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px}
+.who{font-size:12.5px;font-weight:600}.who time{font-weight:400;color:var(--mut);margin-left:6px}
+.tag{font-size:11px;font-weight:600;border-radius:999px;padding:1px 7px;margin-left:6px;background:var(--bub);color:var(--mut)}
+.body{background:var(--bub);border-radius:4px 12px 12px 12px;padding:9px 13px;margin-top:3px}
+.msg.me .body{background:var(--soft)}
+.body p{margin:0 0 6px}.body>:last-child{margin-bottom:0}.body ol{margin:0 0 6px;padding-left:20px}
+.body code{font:12.5px ui-monospace,Menlo,monospace;background:color-mix(in srgb,var(--ink) 8%,transparent);padding:1px 4px;border-radius:4px}
+.at{color:var(--accent);font-weight:600}
+.sys{font-size:12px;color:var(--mut);text-align:center}
+.ask{border:1px dashed var(--line);border-radius:10px;padding:9px 12px;font-size:13.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:38px}
+.ask b{flex:1 1 220px;font-weight:500}
+.typing{font-size:12.5px;color:var(--mut);margin-left:38px}
+.comp{border-top:1px solid var(--line);padding:12px 20px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;position:sticky;bottom:0;background:var(--bg)}
+.comp .to{font-size:12.5px;color:var(--mut);flex:1 1 100%}
+.comp textarea{flex:1 1 300px;font:inherit;font-size:15px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--bg);color:var(--ink);min-height:44px;resize:vertical}
+.btn{border:0;border-radius:8px;padding:0 13px;min-height:36px;font:600 13.5px -apple-system,system-ui,sans-serif;cursor:pointer}
+.pri{background:var(--accent);color:#fff}.sec{background:var(--bub);color:var(--ink)}
+.chipb{border:1px solid var(--line);background:none;color:var(--ink);border-radius:999px;padding:0 10px;min-height:30px;font:500 12.5px -apple-system,system-ui,sans-serif;cursor:pointer}
+.rules{background:var(--side);border-left:1px solid var(--line);padding:18px}
+.rules h2{font-size:14px;margin:0 0 10px}
+.rules ol{margin:0;padding-left:18px;font-size:13.5px}.rules li{margin-bottom:9px}
+.rules .q{margin-top:16px;font-size:13px;border-left:3px solid var(--accent);padding-left:10px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style></head><body>
+<div class="note">Prototype of Claude as a second agent and a group chat in Stack's Hand-offs view. Sample data, nothing is sent. Follow the dashed prompts, or type with <b>@Claude</b> / <b>@Antigravity</b>.</div>
+<div class="app">
+ <section class="chat">
+  <div class="head"><h1 id="ttl">Fix receipt totals rounding</h1><button class="btn sec" id="newchat">New chat</button>
+   <div class="mem" id="mem"></div><span class="lock" id="lock"></span></div>
+  <div class="th" id="th" aria-live="polite"></div>
+  <div class="comp">
+   <div class="to" id="to"></div>
+   <button class="chipb" data-ins="@Claude ">@Claude</button><button class="chipb" data-ins="@Antigravity ">@Antigravity</button>
+   <textarea id="box" rows="1" placeholder="Message the group. No @ goes to the assignee."></textarea>
+   <button class="btn pri" id="send">Send</button>
+   <button class="btn sec" id="edits"></button>
+  </div>
+ </section>
+ <aside class="rules">
+  <h2>Who replies, and when</h2>
+  <ol>
+   <li><b>Chats, not just tasks.</b> <i>New chat</i> opens a free conversation with Claude, Antigravity or both. Say "Hi" and they reply. Chats are read-only. <i>Make it a task</i> turns one into a task with files, which goes through Accept.</li>
+   <li><b>Only you wake an agent.</b> Your message goes to the agents you @mention, or to the assignee if you mention none.</li>
+   <li><b>Agents never wake each other.</b> If Claude writes "@Antigravity…", Stack shows you a one-tap <i>Pass to Antigravity</i> instead. This prevents agent loops.</li>
+   <li><b>No file edits without your OK.</b> Until you tap <i>Allow edits</i>, every agent run is read-only: Antigravity runs in <code>plan</code> mode, and Claude can use Stack's tools plus Read/Grep only.</li>
+   <li><b>Only the assignee edits</b>, and only the task's files. The other agent stays a reviewer.</li>
+   <li><b>One reply per agent per message.</b> No retries in a loop. If a run fails, you see why.</li>
+   <li><b>Same approval gate:</b> a new task from either agent waits as <i>proposed</i> until you accept.</li>
+  </ol>
+  <div class="q"><b>For Claude, Stack runs</b> headless <code>claude -p</code> from the Claude app, with only Stack's tool server (<code>--strict-mcp-config</code>) and only its tools allowed.</div>
+ </aside>
+</div>
+<script>
+{
+const P={Kush:["K","#007aff"],Claude:["C","#c46a2b"],Antigravity:["A","#2f9e5b"]};
+const S={assignee:"Antigravity",edits:false,step:0,busy:null,th:[
+ {w:"Claude",t:"21:40",tag:"proposed task",b:"Totals are rounded once at the end, so receipts can be off by a paisa.\n1. Round each line with `Decimal`\n2. Add 3 edge-case tests\nFiles: `offpay/receipt.py`, `tests/test_receipt.py`"},
+ {sys:"21:41 · Kush accepted · assignee Antigravity · edits not allowed yet"},
+ {w:"Antigravity",t:"21:44",tag:"plan",b:"Plan: switch `line_total()` to `Decimal(...).quantize(Decimal('0.01'), ROUND_HALF_UP)` and sum the rounded lines. Tests for 0.005, negative refunds and 100 items."}],
+ asks:[]};
+const script=[ // what agents say in this demo
+ {Claude:"Plan looks right. One risk: refunds are stored as negative floats, and `ROUND_HALF_UP` rounds -0.005 away from zero. <span class=\"at\">@Antigravity</span> should confirm that's what accounting expects.",
+  ask:{to:"Antigravity",text:"Claude suggests asking Antigravity about rounding refunds."}},
+ {Antigravity:"Confirmed in `docs/accounting.md`: refunds round away from zero. I'll keep `ROUND_HALF_UP`. Ready to edit once edits are allowed."},
+ {Antigravity:"Done.\n1. `line_total()` now rounds each line with `Decimal`\n2. Added 3 tests in `tests/test_receipt.py`\n`pytest`: **45 passed**. Changed only the task's 2 files."}];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const md=s=>{const L=s.split("\n"),o=[];let ol=false;for(const l of L){const m=l.match(/^\d+\.\s+(.*)/);const x=(m?m[1]:l).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>");if(m){if(!ol){o.push("<ol>");ol=true}o.push(`<li>${x}</li>`)}else{if(ol){o.push("</ol>");ol=false}o.push(`<p>${x}</p>`)}}if(ol)o.push("</ol>");return o.join("")};
+const now=()=>{const d=new Date();return d.getHours()+":"+String(d.getMinutes()).padStart(2,"0")};
+function render(){
+ $("mem").innerHTML=["Kush","Claude","Antigravity"].map(n=>`<span class="m"><span class="av" style="background:${P[n][1]}">${P[n][0]}</span>${n}${n===S.assignee?" <small>assignee</small>":n==="Claude"?" <small>reviewer</small>":""}</span>`).join("");
+ $("lock").className="lock "+(S.edits?"on":"off");$("lock").textContent=S.edits?"Edits allowed: Antigravity, 2 files":"Read-only: no edits";
+ $("edits").textContent=S.chat?"Make it a task":S.edits?"Stop edits":"Allow edits";
+ $("th").innerHTML=S.th.map(m=>m.sys?`<div class="sys">${esc(m.sys)}</div>`:
+  `<div class="msg ${m.w==="Kush"?"me":""}"><div class="av" style="background:${P[m.w][1]}">${P[m.w][0]}</div><div><div class="who">${m.w}<time>${m.t}</time>${m.tag?`<span class="tag">${esc(m.tag)}</span>`:""}</div><div class="body">${m.html||md(m.b)}</div></div></div>`).join("")
+  +S.asks.map((a,i)=>`<div class="ask"><b>${esc(a.text)}</b><button class="btn pri" data-pass="${i}">Pass to ${a.to}</button><button class="btn sec" data-skip="${i}">Ignore</button></div>`).join("")
+  +(S.busy?`<div class="typing">${S.busy} is working… (${S.busy==="Antigravity"?(S.edits?"accept-edits":"plan, read-only"):"read-only"})</div>`:"")
+  +(S.step===0&&!S.busy?`<div class="ask"><b>Try: ask Claude to review the plan.</b><button class="btn sec" data-fill="@Claude can you check this plan?">Fill message</button></div>`:"")
+  +(S.step===2&&!S.edits&&!S.busy?`<div class="ask"><b>Antigravity is ready. Allow it to edit the 2 files?</b><button class="btn pri" data-edit="1">Allow edits</button></div>`:"");
+ targets();
+}
+function targets(){const v=$("box").value;const at=["Claude","Antigravity"].filter(n=>new RegExp("@"+n,"i").test(v));
+ $("to").textContent="Goes to: "+(at.length?at.join(" and "):S.assignee+" (assignee)")+(S.edits?"":" · read-only run");}
+function agentReply(who){
+ S.busy=who;render();
+ if(S.chat){setTimeout(()=>{S.busy=null;const last=S.th.filter(m=>m.w==="Kush").pop();const hi=/^\s*(hi|hello|hey)\b/i.test(last?last.html.replace(/<[^>]+>/g,""):"");
+  S.th.push({w:who,t:now(),b:hi?`Hi Kush! What would you like to look at? I can read your code and answer questions here. If you want changes, tap *Make it a task*.`:`Sure. Reading the files now. (In a chat I only read, never edit.)`});render()},900);return}
+ setTimeout(()=>{S.busy=null;
+  let r=script.find((x,i)=>x[who]&&i>=S.step-0);const idx=script.indexOf(r);
+  if(!r||(who==="Antigravity"&&idx===2&&!S.edits))r={[who]:who==="Antigravity"&&!S.edits&&S.step>=2?"I can't edit yet. Edits aren't allowed for this task.":"Noted."};
+  else S.step=idx+1;
+  S.th.push({w:who,t:now(),html:r[who].includes("<span")?r[who]:null,b:r[who]});
+  if(r.ask)S.asks.push(r.ask);render();},1100);
+}
+function send(text){
+ text=text.trim();if(!text)return;
+ S.th.push({w:"Kush",t:now(),html:esc(text).replace(/@(Claude|Antigravity)/gi,'<span class="at">@$1</span>')});
+ $("box").value="";
+ const at=["Claude","Antigravity"].filter(n=>new RegExp("@"+n,"i").test(text));
+ (at.length?at:[S.assignee]).forEach((w,i)=>setTimeout(()=>agentReply(w),i*1300));render();
+}
+document.addEventListener("click",e=>{
+ const b=e.target.closest("button");if(!b)return;
+ if(b.id==="newchat"){S.chat=true;S.edits=false;S.asks=[];S.step=9;S.assignee="Antigravity";$("ttl").textContent="Chat with Claude and Antigravity";
+  S.th=[{sys:`${now()} · New chat · read-only · no @ goes to Antigravity`}];$("edits").textContent="Make it a task";$("box").placeholder="Say hi…";render();$("edits").textContent="Make it a task";$("box").focus();return}
+ if(b.id==="edits"&&S.chat){S.th.push({sys:`${now()} · Stack would ask: which files, which agent, which mode → then Accept`});render();$("edits").textContent="Make it a task";return}
+ if(b.id==="send")send($("box").value);
+ else if(b.dataset.ins){$("box").value+=b.dataset.ins;$("box").focus();targets()}
+ else if(b.dataset.fill){$("box").value=b.dataset.fill;targets();$("box").focus()}
+ else if(b.dataset.pass){const a=S.asks.splice(+b.dataset.pass,1)[0];S.th.push({sys:`${now()} · Kush passed Claude's question to ${a.to}`});agentReply(a.to)}
+ else if(b.dataset.skip){S.asks.splice(+b.dataset.skip,1);render()}
+ else if(b.id==="edits"||b.dataset.edit){S.edits=!S.edits;S.th.push({sys:`${now()} · Kush ${S.edits?"allowed Antigravity to edit offpay/receipt.py, tests/test_receipt.py":"stopped edits"}`});
+  if(S.edits&&S.step===2)agentReply("Antigravity");else render()}
+});
+$("box").addEventListener("input",targets);
+$("box").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)){e.preventDefault();send($("box").value)}});
+render();
+}
+</script></body></html>

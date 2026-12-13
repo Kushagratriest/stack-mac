@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Stack for Windows — island v2</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:13px/1.4 "Segoe UI Variable","Segoe UI",-apple-system,system-ui,sans-serif;color:#fff;background:#0a0c10}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+:root{--spring:cubic-bezier(.32,1.3,.5,1);--accent:#0a84ff;--orange:#ff9f0a}
+.desk{position:relative;height:640px;overflow:hidden;background:radial-gradient(70% 60% at 30% 20%,#244a6e 0%,#11233b 50%,#0a1222 100%)}
+.taskbar{position:absolute;left:0;right:0;bottom:0;height:48px;background:rgba(28,28,30,.85);backdrop-filter:blur(30px);display:flex;align-items:center;justify-content:center;gap:6px}
+.taskbar i{width:36px;height:36px;border-radius:6px;background:rgba(255,255,255,.07)}
+.appwin{position:absolute;left:120px;top:90px;right:120px;bottom:80px;border-radius:12px;background:rgba(14,16,14,.7);box-shadow:0 30px 70px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.08)}
+.appwin p{position:absolute;inset:auto 0 40% 0;text-align:center;color:rgba(255,255,255,.35)}
+
+/* ===== Dynamic Island ===== */
+.dyn{position:absolute;top:12px;left:50%;translate:-50% 0;display:flex;gap:8px;align-items:flex-start;z-index:10}
+.pill{background:#000;color:#fff;border-radius:999px;height:37px;width:var(--w,210px);position:relative;overflow:hidden;
+  transition:width .55s var(--spring),height .55s var(--spring),border-radius .45s var(--spring);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.pill.big{border-radius:40px}
+.bubble{width:37px;height:37px;border-radius:50%;background:#000;display:grid;place-items:center;flex:none;cursor:pointer;
+  transition:transform .5s var(--spring),opacity .3s;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.bubble.hide{transform:scale(.2);opacity:0;pointer-events:none}
+.art{background:linear-gradient(140deg,#e2725b 0%,#a32f3a 55%,#3b0d1a 100%);border-radius:6px;flex:none}
+.art.s{width:23px;height:23px;border-radius:7px}
+.bubble .art{width:25px;height:25px;border-radius:50%}
+.lead,.trail{position:absolute;top:0;height:37px;display:flex;align-items:center;gap:7px;transition:opacity .2s}
+.lead{left:11px}.trail{right:13px}
+.pill.big .lead,.pill.big .trail{opacity:0}
+.timeicon{width:20px;height:20px}
+.timeicon circle{fill:none;stroke-width:2.6;stroke-linecap:round}.timeicon .t{stroke:rgba(255,159,10,.25)}.timeicon .a{stroke:var(--orange)}
+.ctime{font:600 15px/1 "Segoe UI Variable Display",-apple-system,system-ui;font-variant-numeric:tabular-nums;color:var(--orange)}
+.wave{display:flex;align-items:center;gap:2px;height:16px}
+.wave i{width:3px;border-radius:2px;background:var(--tint,#ff8a70);animation:wv 1s ease-in-out infinite}
+.wave i:nth-child(1){animation-duration:.9s}.wave i:nth-child(2){animation-duration:.7s;animation-delay:-.2s}.wave i:nth-child(3){animation-duration:1.1s;animation-delay:-.4s}.wave i:nth-child(4){animation-duration:.8s;animation-delay:-.1s}.wave i:nth-child(5){animation-duration:1s;animation-delay:-.5s}
+@keyframes wv{0%,100%{height:4px}50%{height:16px}}
+.paused .wave i{animation-play-state:paused}
+.view{position:absolute;inset:0;padding:18px 22px;opacity:0;pointer-events:none;transition:opacity .2s}
+.pill.big .view.on{opacity:1;pointer-events:auto;transition:opacity .3s .18s}
+/* music expanded */
+.mrow{display:flex;gap:14px;align-items:center}
+.art.l{width:60px;height:60px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.mtxt{flex:1;min-width:0}.mtxt b{display:block;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mtxt span{color:rgba(255,255,255,.55);font-size:13.5px}
+.src{font-size:11px;color:rgba(255,255,255,.4);margin-top:2px}
+.scrub{display:flex;align-items:center;gap:10px;margin:16px 0 10px;font-size:11.5px;color:rgba(255,255,255,.55);font-variant-numeric:tabular-nums}
+.bar{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}.bar i{display:block;height:100%;width:42%;background:#fff;border-radius:3px}
+.ctl{display:flex;justify-content:center;align-items:center;gap:34px}
+.ctl button{font-size:26px;line-height:1;opacity:.95}.ctl .pp{font-size:34px}
+/* timer expanded */
+.trow{display:flex;align-items:center;justify-content:space-between}
+.tl b{display:block;font-size:13px;color:var(--orange);font-weight:600}.tl span{display:block;font-size:17px;font-weight:600;margin-top:2px}.tl small{color:rgba(255,255,255,.5);font-size:12.5px}
+.tbig{font:300 52px/1 "Segoe UI Variable Display",-apple-system,system-ui;font-variant-numeric:tabular-nums;color:var(--orange);letter-spacing:-.02em}
+.tbtns{display:flex;gap:12px;margin-top:16px}
+.rb{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:17px}
+.rb.o{background:rgba(255,159,10,.22);color:var(--orange)}.rb.g{background:rgba(255,255,255,.14)}
+.tnext{margin-left:auto;align-self:center;color:rgba(255,255,255,.5);font-size:12.5px;text-align:right}
+/* timer card, v2.1: Stack colours, aligned grid */
+.timeicon .t{stroke:rgba(255,255,255,.18)}.timeicon .a{stroke:var(--accent)}
+.ctime{color:#fff}
+.tl b{color:rgba(255,255,255,.5);font-size:12px;font-weight:600;letter-spacing:.01em}
+.tl span{font-size:18px;margin-top:3px}
+.tbig{font:600 40px/1 "Segoe UI Variable Display",-apple-system,system-ui;color:#fff;letter-spacing:-.02em}
+.trow{align-items:flex-end}
+.tprog{height:4px;border-radius:2px;background:rgba(255,255,255,.14);margin:16px 0 14px;overflow:hidden}
+.tprog i{display:block;height:100%;width:40%;background:var(--accent);border-radius:2px;transition:width 1s linear}
+.tbtns{margin-top:0;align-items:center}
+.rb{width:40px;height:40px;font-size:14px}
+.rb.w{background:#fff;color:#000}.rb.g{background:rgba(255,255,255,.14);color:#fff}
+.tnext{font-size:12.5px;line-height:1.5;color:rgba(255,255,255,.75)}
+.tnext em{font-style:normal;color:rgba(255,255,255,.45)}
+/* capture expanded */
+.capin{width:100%;height:46px;border-radius:23px;border:0;background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:15px;padding:0 18px;outline:none}
+.parsed{display:flex;gap:6px;margin-top:10px;min-height:24px}.tag{padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.14);font-size:12px;font-weight:600}
+.caphint{color:rgba(255,255,255,.4);font-size:11.5px;margin-top:4px}
+/* notification */
+.nrow{display:flex;align-items:center;gap:12px;height:100%}
+.nic{width:38px;height:38px;border-radius:11px;background:#1c1c1e;display:grid;place-items:center;font-size:18px;flex:none}
+.ntx b{display:block;font-size:14px}.ntx span{color:rgba(255,255,255,.55);font-size:12.5px}
+.nact{margin-left:auto;display:flex;gap:6px}.nact button{padding:7px 13px;border-radius:99px;background:rgba(255,255,255,.14);font-weight:600;font-size:12.5px}
+.nact button.y{background:#fff;color:#000}
+
+/* ===== first run ===== */
+.ob{position:absolute;inset:0;background:rgba(0,0,0,.5);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;z-index:30}
+.ob.show{display:flex}
+.obc{width:600px;background:rgba(10,10,10,.97);border-radius:24px;padding:26px 28px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 30px 70px rgba(0,0,0,.6)}
+.obc h2{font-size:21px;font-weight:650;margin-bottom:4px}.obc p{color:rgba(255,255,255,.55);margin-bottom:16px}
+.opt{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:14px;background:rgba(255,255,255,.05);margin-bottom:6px;cursor:pointer}
+.opt input{accent-color:var(--accent);width:16px;height:16px}
+.opt small{margin-left:auto;color:rgba(255,255,255,.4)}
+.scan{height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;margin:6px 0 10px}.scan i{display:block;height:100%;width:0;background:var(--accent);transition:width 2.2s ease}
+.scanlog{color:rgba(255,255,255,.45);font-size:12px;height:18px}
+.grp{border-radius:16px;background:rgba(255,255,255,.04);margin-bottom:8px;overflow:hidden}
+.gh{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer}
+.gh b{font-size:14px}.gh span{color:rgba(255,255,255,.45);font-size:12px}
+.gh .r{margin-left:auto;color:rgba(255,255,255,.4)}
+.files{padding:0 14px 10px 42px;display:none}.grp.open .files{display:block}
+.files label{display:flex;gap:10px;padding:5px 0;color:rgba(255,255,255,.75);font-size:12.5px}
+.files label em{font-style:normal;color:rgba(255,255,255,.35);margin-left:auto}
+.obf{display:flex;justify-content:space-between;align-items:center;margin-top:16px}.steps{color:rgba(255,255,255,.35);font-size:12px}
+.pbtn{height:36px;padding:0 20px;border-radius:99px;background:#fff;color:#000;font-weight:650}
+.units .u{display:flex;justify-content:space-between;padding:9px 4px;border-bottom:1px solid rgba(255,255,255,.07)}.units .u span{color:rgba(255,255,255,.45)}
+
+.panel{max-width:960px;margin:18px auto;padding:0 20px}
+.panel h1{font-size:17px;margin-bottom:6px}.panel p{color:#a9b0bb;max-width:78ch;margin-bottom:10px}
+.seg{display:inline-flex;gap:4px;background:#161a22;border:1px solid #2a303c;border-radius:9px;padding:3px;margin:4px 8px 8px 0;flex-wrap:wrap}
+.seg button{color:#a9b0bb;padding:6px 12px;border-radius:6px}.seg button.on{background:#2c3442;color:#fff}
+</style></head><body>
+<div class="desk">
+  <div class="appwin"><p>Any app — Chrome, Word, a full-screen video. The island floats above it.</p></div>
+
+  <div class="dyn" id="dyn">
+    <div class="pill" id="pill">
+      <div class="lead" id="lead"></div>
+      <div class="trail" id="trail"></div>
+      <div class="view" id="v-timer">
+        <div class="trow"><div class="tl"><b>Focusing</b><span>Groups &amp; Counting</span></div><div class="tbig" id="tbig">36:21</div></div>
+        <div class="tprog"><i id="tprog"></i></div>
+        <div class="tbtns"><button class="rb w" title="Pause">❚❚</button><button class="rb g" title="Finish">✕</button><span class="tnext">Next: Logic &amp; Proofs, 21:10<br><em>4h today · exam in 1d 12h</em></span></div>
+      </div>
+      <div class="view" id="v-music">
+        <div class="mrow"><div class="art l"></div><div class="mtxt"><b>O Re Piya</b><span>Salim–Sulaiman</span><div class="src">Spotify</div></div><div class="wave"><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="scrub"><span>2:04</span><div class="bar"><i></i></div><span>-2:51</span></div>
+        <div class="ctl"><button>⏮</button><button class="pp">⏸</button><button>⏭</button></div>
+      </div>
+      <div class="view" id="v-cap">
+        <input class="capin" id="capin" placeholder="Add a task">
+        <div class="parsed" id="parsed"></div><div class="caphint">Enter to add · Esc to close · Ctrl + Space from anywhere</div>
+      </div>
+      <div class="view" id="v-note">
+        <div class="nrow"><div class="nic">🗂️</div><div class="ntx"><b>Sorter</b><span>Move “Unit 3 notes.pdf” to Maths?</span></div><div class="nact"><button>Not now</button><button class="y">Move</button></div></div>
+      </div>
+    </div>
+    <div class="bubble" id="bubble" title="Now playing"><div class="art"></div></div>
+  </div>
+
+  <div class="ob" id="ob"><div class="obc" id="obc"></div></div>
+  <div class="taskbar"><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+
+<div class="panel">
+  <h1>Stack for Windows — Dynamic Island v2</h1>
+  <p>Like the iPhone: one activity sits in the pill (timer on the left edge, time on the right), a second pops out as a bubble (the song's cover). Hover the pill for the timer, hover the bubble for music. Ctrl + Space opens capture. Then run the first-time setup.</p>
+  <div class="seg" id="demo">
+    <button data-d="both" class="on">Timer + music</button><button data-d="timer">Timer only</button><button data-d="music">Music only</button>
+    <button data-d="cap">Capture (Ctrl + Space)</button><button data-d="note">Notification</button><button data-d="setup">Run first-time setup</button>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s), pill = $("#pill"), bubble = $("#bubble");
+let mode = "both", open = null, left = 36 * 60 + 21; const LEN = 3600;
+const ring = () => `<svg class="timeicon" viewBox="0 0 20 20"><circle class="t" cx="10" cy="10" r="7.5"/><circle class="a" id="ra" cx="10" cy="10" r="7.5" transform="rotate(-90 10 10)" style="stroke-dasharray:47.1;stroke-dashoffset:${47.1 * (1 - (LEN - left) / LEN)}"/></svg>`;
+const wave = `<div class="wave"><i></i><i></i><i></i><i></i></div>`;
+const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+function compact() {
+  if (mode === "music") { $("#lead").innerHTML = `<div class="art s"></div>`; $("#trail").innerHTML = wave; pill.style.setProperty("--w", "200px"); }
+  else { $("#lead").innerHTML = ring(); $("#trail").innerHTML = `<span class="ctime" id="ct">${fmt(left)}</span>`; pill.style.setProperty("--w", "196px"); }
+  bubble.classList.toggle("hide", mode !== "both");
+}
+function expand(which) {
+  open = which;
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v-" + which));
+  const size = {timer: [400, 158], music: [400, 190], cap: [420, 112], note: [430, 74]}[which];
+  pill.style.setProperty("--w", size[0] + "px"); pill.style.height = size[1] + "px"; pill.classList.add("big");
+  bubble.classList.add("hide");   // a card is open: nothing crowds it
+  if (which === "cap") setTimeout(() => $("#capin").focus(), 200);
+}
+function collapse() { open = null; pill.classList.remove("big"); pill.style.height = "37px"; compact(); }
+pill.addEventListener("mouseenter", () => { if (!open) expand(mode === "music" ? "music" : "timer"); });
+bubble.addEventListener("mouseenter", () => expand("music"));
+$("#dyn").addEventListener("mouseleave", () => { if (open && open !== "cap" && open !== "note") collapse(); });
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey && e.code === "Space") { e.preventDefault(); expand("cap"); }
+  if (e.key === "Escape") collapse();
+});
+$("#capin").addEventListener("input", e => { const v = e.target.value.toLowerCase(), t = [];
+  const d = v.match(/\b(today|tonight|tomorrow|mon|tue|wed|thu|fri|sat|sun)\w*/), tm = v.match(/\b\d{1,2}(:\d{2})?\s?(am|pm)\b/);
+  if (d || tm) t.push(`<span class="tag">📅 ${d ? d[0][0].toUpperCase() + d[0].slice(1) : "Today"}${tm ? " " + tm[0] : ""}</span>`);
+  const u = ["probability", "logic", "graphs", "groups", "relations"].find(x => v.includes(x)); if (u) t.push(`<span class="tag">📘 ${u[0].toUpperCase() + u.slice(1)}</span>`);
+  $("#parsed").innerHTML = t.join(""); });
+$("#capin").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.value) { e.target.value = ""; $("#parsed").innerHTML = '<span class="tag">✓ Added to To-do</span>'; setTimeout(collapse, 900); } });
+$("#v-note").addEventListener("click", e => { if (e.target.closest("button")) collapse(); });
+
+// first run: sorter questions → folders → scan → pick what was found → units
+const FOUND = [
+  {s: "Discrete Structures (TMA316)", n: "syllabus · 7 past papers · 12 notes", files: [["Syllabus-2023_comprehensive.pdf", "syllabus", 1], ["End-sem Dec 2025.pdf", "past paper", 1], ["End-sem Dec 2024.pdf", "past paper", 1], ["Mid-sem Oct 2023.pdf", "past paper", 1], ["Unit 3 notes.pdf", "notes", 1]]},
+  {s: "Operating Systems (TCS392)", n: "syllabus · 3 past papers · 5 notes", files: [["TCS392 syllabus.pdf", "syllabus", 0], ["OS end-sem 2024.pdf", "past paper", 0]]},
+  {s: "English (Idioms)", n: "2 worksheets", files: [["Idioms worksheet 3.pdf", "worksheet", 0]]},
+];
+const STEPS = [
+  () => `<h2>What should Stack do with new files?</h2><p>Your rules. Change them any time in Settings.</p>
+    <label class="opt"><input type="checkbox" checked>College PDFs go into a folder per subject</label>
+    <label class="opt"><input type="checkbox" checked>Screenshots go to Pictures\\Screenshots</label>
+    <label class="opt"><input type="checkbox">WhatsApp images go to Pictures\\WhatsApp</label>
+    <label class="opt"><input type="checkbox">Old installers (.exe, .msi): suggest deleting after 2 weeks</label>
+    <label class="opt"><input type="checkbox" checked>Always ask before moving anything</label>
+    <div class="obf"><span class="steps">1 of 5</span><button class="pbtn" data-next>Next</button></div>`,
+  () => `<h2>Where should Stack look?</h2><p>It reads file names and text on this laptop only. Nothing is uploaded.</p>
+    <label class="opt"><input type="checkbox" checked>Documents<small>C:\\Users\\Chhavi\\Documents</small></label>
+    <label class="opt"><input type="checkbox" checked>Downloads<small>…\\Downloads</small></label>
+    <label class="opt"><input type="checkbox" checked>OneDrive<small>…\\OneDrive</small></label>
+    <label class="opt"><input type="checkbox">Desktop<small>…\\Desktop</small></label>
+    <div class="obf"><span class="steps">3 of 5</span><button class="pbtn" data-scan>Scan</button></div>`,
+  () => `<h2>Scanning…</h2><p>Looking for syllabi, past papers and notes.</p><div class="scan"><i id="scanbar"></i></div><div class="scanlog" id="scanlog">Documents</div>`,
+  () => `<h2>Here's what Stack found</h2><p>“TMA316” matched 20 files by name or by what's inside them. Other subjects it noticed are listed too.</p>
+    ${FOUND.map((g, i) => `<div class="grp ${i === 0 ? "open" : ""}"><div class="gh" data-g="${i}"><input type="checkbox" ${i === 0 ? "checked" : ""} onclick="event.stopPropagation()"><div><b>${g.s}</b><br><span>${g.n}</span></div><span class="r">▾</span></div>
+      <div class="files">${g.files.map(f => `<label><input type="checkbox" ${f[2] ? "checked" : ""}>${f[0]}<em>${f[1]}</em></label>`).join("")}</div></div>`).join("")}
+    <div class="obf"><span class="steps">4 of 5</span><button class="pbtn" data-next>Build my study plan</button></div>`,
+  () => `<h2>Discrete Structures is ready</h2><p>From your syllabus: 5 units, 27 topics. 7 past papers matched to them.</p>
+    <div class="units"><div class="u"><b>Logic &amp; Proofs</b><span>6 topics · asked in 6/7 papers</span></div><div class="u"><b>Relations &amp; Functions</b><span>7 topics · 7/7</span></div><div class="u"><b>Groups &amp; Counting</b><span>7 topics · 5/7</span></div><div class="u"><b>Graphs &amp; Trees</b><span>5 topics · 4/7</span></div><div class="u"><b>Probability</b><span>6 topics · 5/7</span></div></div>
+    <div class="obf"><span class="steps">5 of 5 · exam date next</span><button class="pbtn" data-done>Start studying</button></div>`,
+];
+STEPS.splice(1, 0, () => `<h2>What are you studying?</h2><p>Type a course name or code. Stack looks for it in file names and inside your PDFs.</p>
+    <input class="capin" id="course" placeholder="e.g. Discrete Structures or TMA316" value="TMA316">
+    <div class="obf"><span class="steps">2 of 5 · you can add more courses later</span><button class="pbtn" data-next>Next</button></div>`);
+let step = 0;
+function show() { $("#obc").innerHTML = STEPS[step](); }
+$("#obc").addEventListener("click", e => {
+  const g = e.target.closest("[data-g]"); if (g) { g.parentElement.classList.toggle("open"); return; }
+  if (e.target.closest("[data-next]")) { step++; show(); }
+  if (e.target.closest("[data-done]")) { $("#ob").classList.remove("show"); }
+  if (e.target.closest("[data-scan]")) { step = 3; show(); const logs = ["Searching for “TMA316”…", "Documents\\College\\Sem 3", "Downloads", "OneDrive\\Notes", "Reading inside PDFs…"];
+    setTimeout(() => $("#scanbar").style.width = "100%", 50); logs.forEach((l, i) => setTimeout(() => { const el = $("#scanlog"); if (el) el.textContent = l; }, i * 450));
+    setTimeout(() => { step = 4; show(); }, 2500); }
+});
+$("#demo").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+  const d = b.dataset.d;
+  if (["both", "timer", "music"].includes(d)) { document.querySelectorAll("#demo button").forEach(x => x.classList.toggle("on", x === b)); mode = d; collapse(); }
+  if (d === "cap") expand("cap");
+  if (d === "note") { expand("note"); setTimeout(() => open === "note" && collapse(), 5000); }
+  if (d === "setup") { step = 0; show(); $("#ob").classList.add("show"); } };
+setInterval(() => { left = Math.max(0, left - 1); const ct = $("#ct"); if (ct) ct.textContent = fmt(left); $("#tbig").textContent = fmt(left);
+  const ra = $("#ra"); if (ra) ra.style.strokeDashoffset = 47.1 * (left / LEN);
+  const tp = $("#tprog"); if (tp) tp.style.width = (100 * (1 - left / LEN)) + "%"; }, 1000);
+compact();
+</script>
+</body></html>

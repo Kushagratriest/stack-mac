@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Study mode transitions (GPU)</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0b0c;--line:rgba(255,255,255,.09);--text:#f5f5f7;--muted:rgba(245,245,247,.56)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1040px;margin:0 auto;padding:28px 16px 48px}
+h1{font-size:22px;font-weight:700;letter-spacing:-.01em;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 22px}
+.stage{position:relative;border-radius:16px;overflow:hidden;box-shadow:0 0 0 1px var(--line);background:#000;aspect-ratio:960/560}
+canvas{display:block;width:100%;height:100%}
+.fps{position:absolute;right:12px;bottom:10px;font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);background:rgba(0,0,0,.55);padding:3px 8px;border-radius:6px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 8px}
+.opt{height:34px;padding:0 14px;border-radius:99px;border:0;background:rgba(255,255,255,.08);color:var(--text);font:inherit;font-weight:500;cursor:pointer}
+.opt:hover{background:rgba(255,255,255,.14)}
+.opt[aria-pressed=true]{background:#fff;color:#000}
+.opt:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.grow{flex:1}
+label.sp{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+input[type=range]{accent-color:#fff;width:120px}
+.desc{color:var(--muted);min-height:42px;margin:4px 0 0;max-width:70ch}
+.desc b{color:var(--text);font-weight:600}
+.note{margin-top:20px;color:var(--muted);font-size:12.5px;max-width:75ch}
+.err{display:none;padding:12px 14px;border-radius:10px;background:rgba(255,99,105,.12);margin-top:12px}
+</style></head><body><div class="wrap">
+<h1>Study mode transitions · GPU</h1>
+<p class="sub">Each one runs as a shader on the graphics chip, the same way it would in Stack (Metal). Press Play, or click the button inside the screen; play again to go back.</p>
+<div class="stage"><canvas id="gl" aria-label="Preview of the app switching between Focus and Study mode"></canvas><div class="fps" id="fps">idle</div></div>
+<div class="err" id="err" role="alert">WebGL isn't available in this view, so the preview can't run here. Open the file in Safari or Chrome.</div>
+<div class="bar" role="group" aria-label="Transition style">
+  <button class="opt" data-k="0" aria-pressed="true">1 · Soft pixel dissolve</button>
+  <button class="opt" data-k="1" aria-pressed="false">2 · Mosaic that resolves</button>
+  <button class="opt" data-k="2" aria-pressed="false">3 · Pixel sweep</button>
+  <span class="grow"></span>
+  <label class="sp">Speed <input type="range" id="dur" min="300" max="1200" step="25" value="550" aria-label="Duration"> <span id="durv">0.55 s</span></label>
+  <button class="opt" id="play" style="background:#fff;color:#000">Play</button>
+</div>
+<p class="desc" id="desc" aria-live="polite"></p>
+<p class="note">The counter shows frames per second during the transition; it should sit at your display's rate (60, or 120 on ProMotion). In Stack the same shader runs in Metal on a snapshot of the window, then hands back to the live screen. With Reduce Motion on, it becomes a 150 ms fade.</p>
+</div>
+<script>
+const W = 960, H = 560, DPR = Math.min(2, window.devicePixelRatio || 1);
+const BTN = {x: 700, y: 404, w: 214, h: 40}, EXIT = {x: 724, y: 46, w: 196, h: 34};
+const MUTED = "rgba(245,245,247,.55)", LINE = "rgba(255,255,255,.08)", CARD = "#0f0f11", TEXT = "#f5f5f7";
+const F = (w, s) => `${w} ${s}px -apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif`;
+function screen(draw) { const c = document.createElement("canvas"); c.width = W * DPR; c.height = H * DPR; const x = c.getContext("2d"); x.scale(DPR, DPR); draw(x); return c; }
+function rr(x, c, y, w, h, r, fill, stroke) { x.beginPath(); x.roundRect(c, y, w, h, r); if (fill) { x.fillStyle = fill; x.fill(); } if (stroke) { x.strokeStyle = stroke; x.stroke(); } }
+function txt(x, s, px, py, font, color, align = "left") { x.font = font; x.fillStyle = color; x.textAlign = align; x.fillText(s, px, py); }
+const A = screen(x => {
+  x.fillStyle = "#0b0b0c"; x.fillRect(0, 0, W, H);
+  txt(x, "Focus", 40, 64, F(700, 28), TEXT);
+  rr(x, 40, 92, 880, 250, 22, CARD, LINE);
+  txt(x, "●  Ready", 76, 150, F(500, 13), MUTED);
+  txt(x, "00:00", 70, 270, F(300, 116), TEXT);
+  rr(x, 470, 132, 410, 40, 10, "rgba(255,255,255,.05)");
+  txt(x, "What are you working on?", 486, 158, F(400, 14), "rgba(245,245,247,.35)");
+  rr(x, 470, 192, 112, 36, 18, "#fff"); txt(x, "Start focus", 526, 215, F(600, 13.5), "#000", "center");
+  txt(x, "1h today · 3-day streak", 470, 262, F(400, 12.5), MUTED);
+  rr(x, 40, 364, 880, 120, 22, CARD, LINE);
+  txt(x, "Object Oriented Programming with C++", 72, 414, F(650, 16), TEXT);
+  txt(x, "Thu 10 Dec at 9:30 · 0 of 5 units done", 72, 438, F(400, 13), MUTED);
+  rr(x, BTN.x, BTN.y, BTN.w, BTN.h, 20, "#fff"); txt(x, "Study mode · OOP in 1d", BTN.x + BTN.w / 2, BTN.y + 26, F(600, 13.5), "#000", "center");
+});
+const B = screen(x => {
+  x.fillStyle = "#050505"; x.fillRect(0, 0, W, H);
+  txt(x, "STUDY MODE", 40, 40, F(600, 11.5), MUTED);
+  txt(x, "Object Oriented Programming with C++", 40, 72, F(700, 26), TEXT);
+  rr(x, EXIT.x, EXIT.y, EXIT.w, EXIT.h, 17, "rgba(255,255,255,.08)"); txt(x, "Exit study mode", 822, 68, F(500, 13), TEXT, "center");
+  rr(x, 40, 100, 880, 110, 22, CARD, LINE);
+  txt(x, "TCS307 · Thursday 10 December at 9:30", 72, 136, F(400, 13), MUTED);
+  txt(x, "1 day 10 h", 70, 186, F(700, 44), TEXT);
+  txt(x, "0/5", 752, 168, F(650, 22), TEXT, "right"); txt(x, "units done", 752, 190, F(400, 12.5), MUTED, "right");
+  txt(x, "12h 30m", 884, 168, F(650, 22), TEXT, "right"); txt(x, "planned", 884, 190, F(400, 12.5), MUTED, "right");
+  rr(x, 40, 228, 432, 300, 22, CARD, LINE); rr(x, 488, 228, 432, 300, 22, CARD, LINE);
+  txt(x, "Units", 68, 266, F(650, 16), TEXT); txt(x, "Plan", 516, 266, F(650, 16), TEXT);
+  ["Introduction", "Classes & Objects", "Inheritance", "Virtual functions", "I/O System and STL"].forEach((u, i) => {
+    const y = 300 + i * 44; rr(x, 68, y - 13, 16, 16, 4, null, "rgba(255,255,255,.35)");
+    txt(x, u, 96, y, F(550, 14), TEXT); txt(x, "2h 30m planned", 96, y + 17, F(400, 12), MUTED);
+  });
+  rr(x, 516, 284, 96, 28, 14, "#fff"); txt(x, "Tomorrow", 564, 303, F(600, 12.5), "#000", "center");
+  [["9:00–10:15", "Introduction"], ["10:30–11:45", "Introduction"], ["12:00–1:15", "Classes & Objects"], ["1:30–2:45", "Classes & Objects"], ["3:00–4:15", "Inheritance"]].forEach(([t, u], i) => {
+    const y = 344 + i * 36; txt(x, t, 516, y, F(400, 13), MUTED); txt(x, u, 616, y, F(500, 13.5), TEXT);
+  });
+});
+
+/* ---------- WebGL ---------- */
+const cv = document.getElementById("gl"); cv.width = W * DPR; cv.height = H * DPR;
+const gl = cv.getContext("webgl", {antialias: false, premultipliedAlpha: false});
+if (!gl) document.getElementById("err").style.display = "block";
+const VS = `attribute vec2 p; varying vec2 uv; void main(){ uv = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }`;
+const FS = `precision highp float;
+varying vec2 uv;
+uniform sampler2D from, to;
+uniform float prog;      // 0..1, already eased
+uniform int mode;        // 0 dissolve, 1 mosaic, 2 sweep
+uniform vec2 res;        // size in CSS px
+uniform vec2 origin;     // where the change starts (button), CSS px, y down
+float hash(vec2 c){ return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
+vec4 A(vec2 q){ return texture2D(from, q); }
+vec4 B(vec2 q){ return texture2D(to, q); }
+void main(){
+  vec2 px = vec2(uv.x, 1. - uv.y) * res;         // pixel position, y down
+  if (mode == 0) {
+    // soft pixel dissolve: each 10px cell turns over its own short window, ordered by noise
+    float cs = 10.;
+    vec2 cell = floor(px / cs);
+    float n = hash(cell) * .78;                    // when this cell starts
+    float t = smoothstep(n, n + .22, prog);        // its own eased 0..1
+    vec4 c = mix(A(uv), B(uv), t);
+    float glow = t * (1. - t) * 4.;                // a faint lift while it turns
+    gl_FragColor = vec4(c.rgb + glow * .06, 1.);
+  } else if (mode == 1) {
+    // mosaic: block size grows and shrinks continuously; screens blend in the middle
+    float bump = sin(prog * 3.14159265);
+    float s = 1. + 46. * bump * bump;
+    vec2 q = (floor(px / s) + .5) * s;
+    q = mix(q, px, step(s, 1.2));
+    vec2 quv = vec2(q.x, res.y - q.y) / res;
+    float t = smoothstep(.38, .62, prog);
+    gl_FragColor = vec4(mix(A(quv), B(quv), t).rgb, 1.);
+  } else {
+    // pixel sweep: 16px tiles flip over in a wave from the button
+    float cs = 16.;
+    vec2 cell = floor(px / cs);
+    vec2 cc = (cell + .5) * cs;
+    float maxd = length(max(origin, res - origin));
+    float d = length(cc - origin) / maxd;
+    float q = smoothstep(0., 1., clamp((prog - d * .55) / .45, 0., 1.));
+    float sc = abs(cos(q * 3.14159265));            // tile height while flipping
+    float ly = (px.y - cc.y) / cs;                  // -0.5..0.5 inside the tile
+    if (abs(ly) > sc * .5 + .001) { gl_FragColor = vec4(0., 0., 0., 1.); return; }
+    vec2 sp = vec2(px.x, cc.y + ly / max(sc, .001) * cs);
+    vec2 suv = vec2(sp.x, res.y - sp.y) / res;
+    vec4 c = q < .5 ? A(suv) : B(suv);
+    gl_FragColor = vec4(c.rgb * (.55 + .45 * sc), 1.); // the edge-on tile is darker
+  }
+}`;
+let prog, U = {};
+if (gl) {
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+  prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  ["from", "to", "prog", "mode", "res", "origin"].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  const tex = (unit, src) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); return t; };
+  var TA = tex(0, A), TB = tex(1, B);
+  gl.uniform2f(U.res, W, H); gl.uniform2f(U.origin, BTN.x + BTN.w / 2, BTN.y + BTN.h / 2);
+  gl.viewport(0, 0, cv.width, cv.height);
+}
+let mode = 0, dur = 550, showingB = false, raf = null;
+function draw(p, fromB) {
+  if (!gl) return;
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fromB ? TB : TA);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fromB ? TA : TB);
+  gl.uniform1i(U.from, 0); gl.uniform1i(U.to, 1); gl.uniform1f(U.prog, p); gl.uniform1i(U.mode, mode);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const fpsEl = document.getElementById("fps");
+function play() {
+  if (raf || !gl) return;
+  const fromB = showingB, reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const D = reduce ? 150 : dur, m0 = mode; if (reduce) mode = 1;
+  const t0 = performance.now(); let frames = 0, worst = 0, last = t0;
+  const step = now => {
+    frames++; worst = Math.max(worst, now - last); last = now;
+    const t = Math.min(1, (now - t0) / D);
+    draw(reduce ? t : ease(t), fromB);
+    if (t < 1) raf = requestAnimationFrame(step);
+    else {
+      raf = null; showingB = !showingB; mode = m0;
+      const fps = Math.round(frames / ((now - t0) / 1000));
+      fpsEl.textContent = `${fps} fps · slowest frame ${worst.toFixed(1)} ms`;
+    }
+  };
+  raf = requestAnimationFrame(step);
+}
+const DESC = [
+  "<b>Soft pixel dissolve.</b> 10 px squares turn over one by one in a random order, each with its own short fade, so there's no hard pop. Calm; no direction.",
+  "<b>Mosaic that resolves.</b> The screen melts into big pixels and back, with the block size changing continuously. The two screens blend at the blockiest moment. The smoothest of the three.",
+  "<b>Pixel sweep.</b> 16 px tiles flip over like cards in a wave from the button you pressed; tiles darken as they turn edge-on. Shows where the change came from.",
+];
+document.querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
+  mode = +b.dataset.k; document.querySelectorAll("[data-k]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  document.getElementById("desc").innerHTML = DESC[mode];
+  if (raf) { cancelAnimationFrame(raf); raf = null; }
+  showingB = false; draw(0, false); setTimeout(play, 150);
+});
+document.getElementById("play").onclick = play;
+document.getElementById("dur").oninput = e => { dur = +e.target.value; document.getElementById("durv").textContent = (dur / 1000).toFixed(2) + " s"; };
+cv.addEventListener("click", e => {
+  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
+  const b = showingB ? EXIT : BTN;
+  if (x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) play();
+});
+document.getElementById("desc").innerHTML = DESC[0];
+draw(0, false);
+</script></body></html>
