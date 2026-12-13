@@ -333,7 +333,16 @@ struct IsleToolVisual: View {
 // MARK: running tools
 
 enum IsleTools {
-    static let capricorn = NSHomeDirectory() + "/Library/Application Support/Claude/scratch-workspaces/cb8c4db5-dc5b-420d-a154-dc6227fff857/1b86bc15-383b-4351-8415-021e3bccddae/scratch-2026-12-06-1f3d8a/Capricorn/build/capricorn-cli"
+    /// Capricorn's engine: inside Capricorn.app if a future build ships it there, else the copy in ~/.local/bin
+    /// (next to Stack's engine). It used to point into a temporary build folder that can be cleaned away.
+    static let capricorn: String = {
+        let fm = FileManager.default
+        let candidates = [
+            NSWorkspace.shared.urlForApplication(withBundleIdentifier: "local.capricorn.app")?.appendingPathComponent("Contents/MacOS/capricorn-cli").path,
+            NSHomeDirectory() + "/.local/bin/capricorn-cli",
+        ].compactMap { $0 }
+        return candidates.first { fm.isExecutableFile(atPath: $0) } ?? candidates.last!
+    }()
 
     struct Out { var line: String; var metric: String; var outputs: [URL] = [] }
     struct Fail: LocalizedError { var errorDescription: String? }
