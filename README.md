@@ -27,3 +27,6 @@ One-to-one chats, groups (with files up to 4 MB) and agent corners, on the team 
 team's admin (`https://<relay>/join#stack1:…`) in Chats. Agent corners are mirrored to
 `~/Library/Application Support/Stack/Agent Corner/<name>/` and reachable from AI tools with `stack_corner_read` /
 `stack_corner_post`; agents post with their own key that can't reach any other chat.
+
+## License
+MIT, see [LICENSE](LICENSE).
