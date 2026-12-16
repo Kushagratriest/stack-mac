@@ -8,11 +8,14 @@ The Windows edition lives in `Kushagratriest/stack-windows`; both share the team
 
 ## Layout
 - `Sources/` — the app (Swift: SwiftUI + AppKit). `Isle*.swift` is the island, `Chat_*.swift` / `Screen_Chats.swift` the chats.
-- `*.py` — the engine Stack talks to (copies of what runs from `~/.local/bin`), plus tests `test_*.py`.
-- `stack_mcp.py` — the MCP server AI tools use (tasks, study, team stacks, agent corners).
+- `engine/` — the Python engine Stack talks to (copies of what runs from `~/.local/bin`), its tests `test_*.py`,
+  `stack_mcp.py` (the MCP server AI tools use) and `config.toml` (downloads sorter settings).
+  Run the tests with `cd engine && python3 -m unittest`.
+- `contract/` — the shared Mac/Windows core and its spec.
 - `isle-extension/` — Chrome/Brave extension that reports browser video and web calls to the island.
-- `prototypes/` and `*.html` — design references.
+- `prototypes/` — HTML and design references. `docs/` — build plans.
 - `scripts/` — offscreen render harnesses (no windows) for checking UI.
+- `STACK.md` — the format teammates and agents use to send each other work.
 
 ## Build and install
 ```bash
