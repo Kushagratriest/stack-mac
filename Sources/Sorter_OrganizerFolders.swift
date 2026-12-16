@@ -5,6 +5,7 @@ import SwiftUI
 /// drag files onto a folder to move them there. Same as the page's board (renderOrg, api "inbox", "inbox_move",
 /// "inbox_move_many", "inbox_open", "inbox_quicklook", "inbox_open_folder", "undo_last").
 struct OrganizerFoldersView<Header: View>: View {
+    @ObservedObject private var visibility = WindowVisibility.shared      // poll only while you can see it
     @Binding var notice: SorterNotice?
     @Binding var subtitle: String
     var reloadTick: Int
@@ -69,8 +70,9 @@ struct OrganizerFoldersView<Header: View>: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             SorterBottomBar(notice: $notice, showSelection: sel.count > 1) { selectionBar }
         }
-        .task(id: "\(view ?? "")|\(reloadTick)") {
-            while !Task.isCancelled {
+        .task(id: "\(view ?? "")|\(reloadTick)|\(visibility.visible)") {
+            guard visibility.visible else { return }
+            while !Task.isCancelled && visibility.visible {
                 await load()
                 try? await Task.sleep(for: .seconds((data?.pending_text ?? 0) > 0 ? 8 : 10))
             }

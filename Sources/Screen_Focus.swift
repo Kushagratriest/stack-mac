@@ -5,6 +5,7 @@ import SwiftUI
 struct FocusScreen: View {
     static let isReady = true
     @ObservedObject var model: FocusModel
+    @ObservedObject private var vis = WindowVisibility.shared
     @State private var addingExam = false
 
     init(model: FocusModel? = nil) { _model = ObservedObject(wrappedValue: model ?? FocusModel.shared) }
@@ -14,9 +15,10 @@ struct FocusScreen: View {
             .sheet(isPresented: $addingExam) {
                 AddExamSheet(onAdded: { Task { await model.load() }; StackAPI.shared.changed() })
             }
-            .task {                                  // read while the screen is on
+            .task(id: vis.visible) {                 // read while you can see it (not while the window is closed)
+                guard vis.visible else { return }
                 var n = 0
-                while !Task.isCancelled {
+                while !Task.isCancelled && vis.visible {
                     await model.load()
                     if n % 2 == 0 { await model.loadMusic() }
                     n += 1

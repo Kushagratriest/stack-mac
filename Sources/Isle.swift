@@ -668,6 +668,40 @@ struct IsleGlowLayer: NSViewRepresentable {
 
 // MARK: - the window and the public API Stack uses
 
+/// An invisible patch over the island's area. It hears the pointer arrive (a tracking area), so Stack only follows
+/// the mouse while it's at the island: watching every movement on screen woke the Mac ~40 times a second while
+/// you worked. Nearly transparent (alpha 0.005) so it catches the pointer but never shows.
+final class IsleSensor: NSPanel {
+    var onEnter: () -> Void = {}
+    init() {
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 1, height: 1), styleMask: [.borderless, .nonactivatingPanel],
+                   backing: .buffered, defer: false)
+        isOpaque = false
+        backgroundColor = NSColor(white: 0, alpha: 0.005)
+        hasShadow = false
+        level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 2)
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        isMovable = false
+        hidesOnDeactivate = false
+        let v = IsleSensorView()
+        v.onEnter = { [weak self] in self?.onEnter() }
+        contentView = v
+    }
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}
+
+final class IsleSensorView: NSView {
+    var onEnter: () -> Void = {}
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+    }
+    override func mouseEntered(with event: NSEvent) { onEnter() }
+}
+
 final class IslePanel: NSPanel {
     var keyable = false
     override var canBecomeKey: Bool { keyable }
@@ -682,6 +716,8 @@ final class MiniTimer: NSObject {
     private var panel: IslePanel!
     private var host: NSHostingView<IsleRoot>!
     private var mouseWatch: [Any] = []
+    private let sensor = IsleSensor()
+    private var following: Any?                 // the global mouse-moved monitor, only while the pointer is at the island
     private var keyWatch: Any?
     private var alertTimer: Timer?
     private var noteTimer: Timer?
@@ -810,6 +846,7 @@ final class MiniTimer: NSObject {
         for a in model.pinned where !live.contains(a) { unpin(a) }     // the activity ended: its pinned card closes
         spring.go(model.shapeTarget(), animate: animate)
         updateKey()
+        placeSensor()
     }
 
     private func place() {
@@ -822,35 +859,63 @@ final class MiniTimer: NSObject {
     @objc private func songChanged() { onSongChanged?() }
 
     func refreshVisibility() {
-        if enabled { panel.orderFrontRegardless() } else { panel.orderOut(nil) }
+        if enabled { panel.orderFrontRegardless(); sensor.orderFrontRegardless() } else { panel.orderOut(nil); sensor.orderOut(nil) }
+    }
+
+    /// Keep the sensor over the island's current area (not while following: then the pointer is already there).
+    private func placeSensor() {
+        guard following == nil else { return }
+        let r = hitRects().reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -3, dy: -3)
+        guard !r.isNull, r != sensor.frame else { return }
+        sensor.setFrame(r, display: false)
+    }
+    private func startFollowing() {
+        guard following == nil else { return }
+        sensor.ignoresMouseEvents = true                                  // clicks go to the island underneath
+        following = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] e in
+            MainActor.assumeIsolated { self?.pointer(e) }
+        }
+        if let e = NSEvent.mouseEvent(with: .mouseMoved, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+                                      context: nil, eventNumber: 0, clickCount: 0, pressure: 0) { pointer(e) }
+    }
+    private func stopFollowing() {
+        if let f = following { NSEvent.removeMonitor(f) }
+        following = nil
+        sensor.ignoresMouseEvents = false
+        placeSensor()
     }
 
     // MARK: mouse: click-through outside the island, hover peek, click outside closes
 
-    private func watchMouse() {
-        let handler: (NSEvent) -> Void = { [weak self] e in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                let p = NSEvent.mouseLocation
-                let inside = self.hitRects().contains { $0.contains(p) }
-                if self.panel.ignoresMouseEvents == inside && !self.panel.keyable && self.model.tear == nil { self.panel.ignoresMouseEvents = !inside }
-                if e.type == .mouseMoved {
-                    let onCompact = inside && self.model.view.isCompact
-                    if self.model.hover != onCompact { self.model.hover = onCompact }
-                    self.idleHover(inside)
-                    let onNote = inside && { if case .notify = self.model.view { return true }; return false }()
-                    if onNote != self.hoveringCard { self.hoveringCard = onNote; if !onNote { self.scheduleNote(1.5) } else { self.noteTimer?.invalidate() } }
-                } else if e.type == .leftMouseDown, !inside {
-                    if self.model.open != nil { self.model.open = nil }                // click outside: expanded → compact
-                    if IsleExtras.shared.orbit != nil && self.dragTimer == nil { self.closeOrbit() }
-                    if self.model.commandOpen { self.closeCommand() }
-                    if IsleExtras.shared.clipboardOpen { IsleExtras.shared.clipboardOpen = false }
-                    if self.model.stackOpen { self.model.stackOpen = false }
-                    if !IsleExtras.shared.shareFiles.isEmpty { IsleExtras.shared.shareFiles = [] }
-                }
-            }
+    /// One pointer event: click-through outside the island, hover states inside, click outside closes.
+    private func pointer(_ e: NSEvent) {
+        let p = NSEvent.mouseLocation
+        let inside = hitRects().contains { $0.contains(p) }
+        if panel.ignoresMouseEvents == inside && !panel.keyable && model.tear == nil { panel.ignoresMouseEvents = !inside }
+        if e.type == .mouseMoved {
+            let onCompact = inside && model.view.isCompact
+            if model.hover != onCompact { model.hover = onCompact }
+            idleHover(inside)
+            let onNote = inside && { if case .notify = model.view { return true }; return false }()
+            if onNote != hoveringCard { hoveringCard = onNote; if !onNote { scheduleNote(1.5) } else { noteTimer?.invalidate() } }
+            // left the island: stop following the mouse until the sensor hears it come back
+            if !inside, following != nil, !sensor.frame.insetBy(dx: -4, dy: -4).contains(p) { stopFollowing() }
+        } else if e.type == .leftMouseDown, !inside {
+            if model.open != nil { model.open = nil }                // click outside: expanded → compact
+            if IsleExtras.shared.orbit != nil && dragTimer == nil { closeOrbit() }
+            if model.commandOpen { closeCommand() }
+            if IsleExtras.shared.clipboardOpen { IsleExtras.shared.clipboardOpen = false }
+            if model.stackOpen { model.stackOpen = false }
+            if !IsleExtras.shared.shareFiles.isEmpty { IsleExtras.shared.shareFiles = [] }
         }
-        if let g = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown], handler: handler) { mouseWatch.append(g) }
+    }
+
+    private func watchMouse() {
+        let handler: (NSEvent) -> Void = { [weak self] e in MainActor.assumeIsolated { self?.pointer(e) } }
+        sensor.onEnter = { [weak self] in MainActor.assumeIsolated { self?.startFollowing() } }
+        placeSensor()
+        // clicks anywhere (rare); mouse movement only while following (see startFollowing)
+        if let g = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown, handler: handler) { mouseWatch.append(g) }
         if let l = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown], handler: { e in handler(e); return e }) { mouseWatch.append(l) }
         keyWatch = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
             MainActor.assumeIsolated {

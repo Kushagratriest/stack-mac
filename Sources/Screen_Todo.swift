@@ -9,6 +9,7 @@ struct TodoScreen: View {
 }
 
 struct TodoView: View {
+    @ObservedObject private var visibility = WindowVisibility.shared      // poll only while you can see it
     @ObservedObject var store: TodoStore
     var live = true                                  // false in image checks: no polling
 
@@ -49,11 +50,11 @@ struct TodoView: View {
         }
         .animation(anim, value: store.tasks)
         .animation(anim, value: store.suggestions)
-        .task {
-            guard live else { return }
+        .task(id: visibility.visible) {
+            guard live, visibility.visible else { return }
             await store.load()
             await store.loadSuggestions()
-            while !Task.isCancelled {                    // Claude and the island can change tasks while this is open
+            while !Task.isCancelled && visibility.visible {   // Claude and the island can change tasks while this is open
                 try? await Task.sleep(nanoseconds: 15_000_000_000)
                 if Task.isCancelled { break }
                 await store.load()

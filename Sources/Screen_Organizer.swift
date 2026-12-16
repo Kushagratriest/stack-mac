@@ -57,6 +57,7 @@ struct OrgMenuPill<Items: View>: View {
 /// (the page's loadGroups/renderGroups), and Folders: every destination with its files, drag files between them
 /// (the page's board: loadBoard/renderOrg). Every move can be undone.
 struct OrganizerScreen: View {
+    @ObservedObject private var visibility = WindowVisibility.shared      // poll only while you can see it
     static let isReady = true
 
     enum Mode: Hashable { case groups, folders }
@@ -89,8 +90,9 @@ struct OrganizerScreen: View {
                 } bottom: {
                     SorterBottomBar(notice: $notice, showSelection: false) { EmptyView() }
                 }
-                .task(id: reloadTick) {
-                    while !Task.isCancelled {
+                .task(id: "\(reloadTick)|\(visibility.visible)") {
+                    guard visibility.visible else { return }
+                    while !Task.isCancelled && visibility.visible {
                         await load()
                         try? await Task.sleep(for: .seconds((data?.pending_text ?? 0) > 0 ? 8 : 10))
                     }
